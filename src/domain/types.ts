@@ -1,0 +1,46 @@
+// PROGRESS FIT ドメインモデル。
+// UIから分離し、データ形式の正本はここに置く（移管可能性のため）。
+
+export type SessionKind = 'normal' | 'personal';
+
+export type SetCondition = '通常' | '補助あり' | 'その他' | '条件不明';
+
+export type SetType = 'メイン' | 'ウォームアップ' | 'ドロップ' | 'その他';
+
+export interface SetRecord {
+  id: string;
+  weightKg: number;
+  reps: number;
+  condition: SetCondition;
+  setType: SetType;
+}
+
+export interface ExerciseEntry {
+  exerciseName: string;
+  sets: SetRecord[];
+}
+
+export interface CardioRecord {
+  name: string;
+  minutes: number;
+}
+
+export interface Session {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  label: string;
+  kind: SessionKind;
+  entries: ExerciseEntry[];
+  cardio?: CardioRecord[];
+}
+
+export interface ExerciseMemo {
+  exerciseName: string;
+  lines: string[];
+}
+
+export const SESSION_KIND_LABEL: Record<SessionKind, string> = {
+  normal: '通常',
+  personal: 'パーソナル',
+};
