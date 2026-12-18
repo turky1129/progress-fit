@@ -5,13 +5,26 @@ import {
   entryMaxWeight,
   formatKg,
   formatVolume,
-  latestWeekVolumes,
+  muscleGroupSessions,
   rmTrend,
   sessionVolume,
 } from './domain/calculations';
-import type { ExerciseMemo, Session, SessionKind, SetCondition } from './domain/types';
-import { SESSION_KIND_LABEL } from './domain/types';
-import { DEFAULT_SET, EXERCISE_NAMES, RECORDING_SESSION_ID, dummyMemos, dummySessions } from './data/dummy';
+import type {
+  ExerciseMemo,
+  MuscleGroup,
+  Session,
+  SessionKind,
+  SetCondition,
+} from './domain/types';
+import { MUSCLE_GROUPS, SESSION_KIND_LABEL } from './domain/types';
+import {
+  DEFAULT_SET,
+  EXERCISE_MUSCLE_GROUPS,
+  EXERCISE_NAMES,
+  RECORDING_SESSION_ID,
+  dummyMemos,
+  dummySessions,
+} from './data/dummy';
 
 type Tab = 'journal' | 'record' | 'karte';
 type Theme = 'forest' | 'light' | 'cyan';
@@ -150,31 +163,122 @@ export default function App() {
   );
 }
 
+/** 回数→赤みの濃さ。0回は色なし、3回以上で最大 */
+function heatOpacity(count: number): number {
+  if (count <= 0) return 0;
+  if (count === 1) return 0.45;
+  if (count === 2) return 0.72;
+  return 0.95;
+}
+
+function BodyFigure({
+  side,
+  counts,
+}: {
+  side: 'front' | 'back';
+  counts: Record<MuscleGroup, number>;
+}) {
+  const heat = (group: MuscleGroup) => ({
+    fill: '#e0442e',
+    opacity: heatOpacity(counts[group]),
+  });
+  const base = { fill: 'var(--surface-2)' };
+  const skin = { fill: 'var(--ink-muted)', opacity: 0.55 };
+  return (
+    <figure className="body-figure">
+      <svg
+        viewBox="0 0 200 300"
+        role="img"
+        aria-label={side === 'front' ? '前面の部位ヒートマップ' : '背面の部位ヒートマップ'}
+      >
+        <circle cx="100" cy="30" r="19" {...skin} />
+        <rect x="91" y="46" width="18" height="16" rx="6" {...skin} />
+        <path d="M68 62 Q100 50 132 62 L126 150 Q100 160 74 150 Z" {...base} />
+        {/* 腕 */}
+        <rect x="42" y="68" width="19" height="62" rx="9" {...base} transform="rotate(9 51 99)" />
+        <rect x="139" y="68" width="19" height="62" rx="9" {...base} transform="rotate(-9 148 99)" />
+        <rect x="42" y="68" width="19" height="62" rx="9" {...heat('腕')} transform="rotate(9 51 99)" />
+        <rect x="139" y="68" width="19" height="62" rx="9" {...heat('腕')} transform="rotate(-9 148 99)" />
+        <rect x="34" y="126" width="16" height="56" rx="8" {...base} transform="rotate(5 42 154)" />
+        <rect x="150" y="126" width="16" height="56" rx="8" {...base} transform="rotate(-5 158 154)" />
+        {/* 肩 */}
+        <circle cx="63" cy="66" r="15" {...base} />
+        <circle cx="137" cy="66" r="15" {...base} />
+        <circle cx="63" cy="66" r="15" {...heat('肩')} />
+        <circle cx="137" cy="66" r="15" {...heat('肩')} />
+        {side === 'front' ? (
+          <>
+            {/* 胸 */}
+            <ellipse cx="84" cy="88" rx="17" ry="13" {...heat('胸')} />
+            <ellipse cx="116" cy="88" rx="17" ry="13" {...heat('胸')} />
+            {/* 腹 */}
+            <rect x="88" y="106" width="24" height="40" rx="7" {...heat('腹')} />
+            {/* 脚 */}
+            <rect x="73" y="154" width="23" height="70" rx="10" {...base} />
+            <rect x="104" y="154" width="23" height="70" rx="10" {...base} />
+            <rect x="73" y="154" width="23" height="70" rx="10" {...heat('脚')} />
+            <rect x="104" y="154" width="23" height="70" rx="10" {...heat('脚')} />
+            <rect x="76" y="228" width="18" height="52" rx="8" {...base} />
+            <rect x="106" y="228" width="18" height="52" rx="8" {...base} />
+            <rect x="76" y="228" width="18" height="52" rx="8" {...heat('脚')} />
+            <rect x="106" y="228" width="18" height="52" rx="8" {...heat('脚')} />
+          </>
+        ) : (
+          <>
+            {/* 背中 */}
+            <path d="M76 70 Q100 60 124 70 L120 128 Q100 140 80 128 Z" {...heat('背中')} />
+            <rect x="88" y="128" width="24" height="24" rx="7" {...heat('背中')} />
+            {/* 脚（臀部・裏もも・ふくらはぎ） */}
+            <ellipse cx="86" cy="160" rx="15" ry="12" {...base} />
+            <ellipse cx="114" cy="160" rx="15" ry="12" {...base} />
+            <ellipse cx="86" cy="160" rx="15" ry="12" {...heat('脚')} />
+            <ellipse cx="114" cy="160" rx="15" ry="12" {...heat('脚')} />
+            <rect x="73" y="174" width="23" height="54" rx="10" {...base} />
+            <rect x="104" y="174" width="23" height="54" rx="10" {...base} />
+            <rect x="73" y="174" width="23" height="54" rx="10" {...heat('脚')} />
+            <rect x="104" y="174" width="23" height="54" rx="10" {...heat('脚')} />
+            <rect x="76" y="232" width="18" height="48" rx="8" {...base} />
+            <rect x="106" y="232" width="18" height="48" rx="8" {...base} />
+            <rect x="76" y="232" width="18" height="48" rx="8" {...heat('脚')} />
+            <rect x="106" y="232" width="18" height="48" rx="8" {...heat('脚')} />
+          </>
+        )}
+      </svg>
+      <figcaption>{side === 'front' ? '前面' : '背面'}</figcaption>
+    </figure>
+  );
+}
+
 function Journal({ sessions }: { sessions: Session[] }) {
-  const week = useMemo(() => latestWeekVolumes(sessions), [sessions]);
-  const maxDay = Math.max(...week.days.map((d) => d.volume), 1);
+  const muscle = useMemo(
+    () => muscleGroupSessions(sessions, EXERCISE_MUSCLE_GROUPS),
+    [sessions],
+  );
   const sorted = [...sessions].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <section aria-label="トレーニング日誌">
       <div className="hero">
-        <p className="hero-label">今週の総ボリューム（{formatDate(week.weekStart)}〜）</p>
-        <p className="hero-number">
-          {formatVolume(week.total)}
-          <span className="hero-unit">kg</span>
-        </p>
-        <div className="week-chart" role="img" aria-label="曜日別ボリュームのグラフ">
-          {week.days.map((day) => (
-            <div key={day.date} className="week-bar-wrap">
-              <span className="week-bar-value">
-                {day.volume > 0 ? formatVolume(day.volume) : ''}
-              </span>
-              <div
-                className="week-bar"
-                style={{ height: `${Math.max((day.volume / maxDay) * 100, day.volume > 0 ? 6 : 2)}%` }}
-              />
-              <span className="week-bar-label">{day.weekdayLabel}</span>
-            </div>
+        <div className="hero-head">
+          <p className="hero-label">
+            過去7日の部位（{formatDate(muscle.from)}〜{formatDate(muscle.to)}）
+          </p>
+          <p className="hero-note">濃いほど回数が多い</p>
+        </div>
+        <div className="body-map">
+          <BodyFigure side="front" counts={muscle.counts} />
+          <BodyFigure side="back" counts={muscle.counts} />
+        </div>
+        <div className="muscle-chips">
+          {MUSCLE_GROUPS.map((group) => (
+            <span
+              key={group}
+              className={
+                muscle.counts[group] > 0 ? 'muscle-chip' : 'muscle-chip muscle-chip-zero'
+              }
+            >
+              {group} {muscle.counts[group]}回
+            </span>
           ))}
         </div>
       </div>

@@ -7,6 +7,11 @@ export type SetCondition = '通常' | '補助あり' | 'その他' | '条件不�
 
 export type SetType = 'メイン' | 'ウォームアップ' | 'ドロップ' | 'その他';
 
+/** 部位ヒートマップ用の大分類。種目→部位の対応は種目マスタ側で持つ */
+export type MuscleGroup = '胸' | '背中' | '肩' | '腕' | '脚' | '腹';
+
+export const MUSCLE_GROUPS: MuscleGroup[] = ['胸', '背中', '肩', '腕', '脚', '腹'];
+
 export interface SetRecord {
   id: string;
   weightKg: number;

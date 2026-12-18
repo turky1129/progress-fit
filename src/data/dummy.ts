@@ -1,4 +1,11 @@
-import type { ExerciseMemo, Session, SetCondition, SetRecord, SetType } from '../domain/types';
+import type {
+  ExerciseMemo,
+  MuscleGroup,
+  Session,
+  SetCondition,
+  SetRecord,
+  SetType,
+} from '../domain/types';
 
 // 明示的なダミーデータ。実データはここに入れない。
 // 公開リポジトリ／公開プレビューに置くのはこのダミーのみ。
@@ -140,6 +147,15 @@ export const dummyMemos: ExerciseMemo[] = [
 ];
 
 export const EXERCISE_NAMES = dummyMemos.map((m) => m.exerciseName);
+
+/** 種目→主部位（ダミー）。ヒートマップは主部位だけを数える */
+export const EXERCISE_MUSCLE_GROUPS: Record<string, MuscleGroup[]> = {
+  ベンチプレス: ['胸'],
+  スクワット: ['脚'],
+  デッドリフト: ['背中', '脚'],
+  ラットプルダウン: ['背中'],
+  ショルダープレス: ['肩'],
+};
 
 export const DEFAULT_SET: Record<string, { weightKg: number; reps: number }> = {
   ベンチプレス: { weightKg: 75, reps: 6 },

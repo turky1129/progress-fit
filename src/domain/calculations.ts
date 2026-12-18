@@ -1,4 +1,11 @@
-import type { ExerciseEntry, Session, SessionKind, SetRecord } from './types';
+import type {
+  ExerciseEntry,
+  MuscleGroup,
+  Session,
+  SessionKind,
+  SetRecord,
+} from './types';
+import { MUSCLE_GROUPS } from './types';
 
 // 計算ロジックは純関数に分離する。PR判定のルール:
 // - ウォームアップは最高記録候補から除外する
@@ -86,15 +93,6 @@ export function entryMaxWeight(entry: ExerciseEntry): number {
   return entry.sets.reduce((max, set) => Math.max(max, set.weightKg), 0);
 }
 
-/** 日付文字列（YYYY-MM-DD）を含む週の月曜日を返す */
-export function weekStartOf(date: string): Date {
-  const d = new Date(`${date}T00:00:00`);
-  const day = d.getDay(); // 0=日
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  return d;
-}
-
 function toDateKey(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -102,47 +100,55 @@ function toDateKey(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-export interface DayVolume {
-  date: string;
-  weekdayLabel: string;
-  volume: number;
+export interface MuscleGroupSessions {
+  /** 対象期間の開始日（YYYY-MM-DD） */
+  from: string;
+  /** 対象期間の終了日（最新セッション日） */
+  to: string;
+  /** 部位ごとのセッション回数 */
+  counts: Record<MuscleGroup, number>;
 }
 
-const WEEKDAY_LABELS = ['月', '火', '水', '木', '金', '土', '日'];
-
 /**
- * 直近セッションを含む週（月〜日）の曜日別ボリューム。
- * ダミーデータでも常に意味のある週を表示するため「今日」ではなく
+ * 過去N日（最新セッション日を含む）に各部位をやったセッション回数。
+ * ダミーデータでも常に意味のある期間を表示するため「今日」ではなく
  * 最新セッションの日付を基準にする。
+ * 同じセッションで同じ部位を複数種目やっても1回と数える。
+ * ウォームアップだけの種目は数えない。
  */
-export function latestWeekVolumes(sessions: Session[]): {
-  days: DayVolume[];
-  total: number;
-  weekStart: string;
-} {
+export function muscleGroupSessions(
+  sessions: Session[],
+  exerciseMuscleGroups: Record<string, MuscleGroup[]>,
+  days = 7,
+): MuscleGroupSessions {
+  const counts = Object.fromEntries(
+    MUSCLE_GROUPS.map((g) => [g, 0]),
+  ) as Record<MuscleGroup, number>;
   if (sessions.length === 0) {
-    return { days: [], total: 0, weekStart: '' };
+    return { from: '', to: '', counts };
   }
-  const latestDate = sessions.reduce(
+  const to = sessions.reduce(
     (max, s) => (s.date > max ? s.date : max),
     sessions[0].date,
   );
-  const start = weekStartOf(latestDate);
-  const days: DayVolume[] = [];
-  for (let i = 0; i < 7; i += 1) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    const key = toDateKey(d);
-    const volume = sessions
-      .filter((s) => s.date === key)
-      .reduce((sum, s) => sum + sessionVolume(s), 0);
-    days.push({ date: key, weekdayLabel: WEEKDAY_LABELS[i], volume });
+  const fromDate = new Date(`${to}T00:00:00`);
+  fromDate.setDate(fromDate.getDate() - (days - 1));
+  const from = toDateKey(fromDate);
+  for (const session of sessions) {
+    if (session.date < from || session.date > to) continue;
+    const done = new Set<MuscleGroup>();
+    for (const entry of session.entries) {
+      const hasMainSet = entry.sets.some((set) => set.setType !== 'ウォームアップ');
+      if (!hasMainSet) continue;
+      for (const group of exerciseMuscleGroups[entry.exerciseName] ?? []) {
+        done.add(group);
+      }
+    }
+    for (const group of done) {
+      counts[group] += 1;
+    }
   }
-  return {
-    days,
-    total: days.reduce((sum, d) => sum + d.volume, 0),
-    weekStart: toDateKey(start),
-  };
+  return { from, to, counts };
 }
 
 export interface RmTrendPoint {

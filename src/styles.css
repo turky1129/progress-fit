@@ -208,28 +208,70 @@ input:focus-visible {
   padding: 16px 4px 4px;
 }
 
+.hero-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .hero-label {
   margin: 0;
   font-size: 13px;
   color: var(--ink-muted);
 }
 
-.hero-number {
-  margin: 4px 0 16px;
-  font-size: 56px;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-}
-
-.hero-unit {
-  font-size: 20px;
-  font-weight: 600;
+.hero-note {
+  margin: 0;
+  font-size: 12px;
   color: var(--ink-muted);
-  margin-left: 6px;
+  white-space: nowrap;
 }
 
-.week-chart,
+.body-map {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin-top: 8px;
+}
+
+.body-figure {
+  margin: 0;
+  text-align: center;
+}
+
+.body-figure svg {
+  width: 124px;
+  height: auto;
+  display: block;
+}
+
+.body-figure figcaption {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.muscle-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.muscle-chip {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-1);
+  color: var(--ink);
+}
+
+.muscle-chip-zero {
+  color: var(--ink-muted);
+}
+
 .trend-chart {
   display: flex;
   gap: 8px;
@@ -237,7 +279,6 @@ input:focus-visible {
   height: 132px;
 }
 
-.week-bar-wrap,
 .trend-bar-wrap {
   flex: 1;
   display: flex;
@@ -248,14 +289,12 @@ input:focus-visible {
   min-width: 0;
 }
 
-.week-bar-value,
 .trend-value {
   font-size: 11px;
   color: var(--ink-muted);
   min-height: 14px;
 }
 
-.week-bar,
 .trend-bar {
   width: 100%;
   max-width: 36px;
@@ -264,7 +303,6 @@ input:focus-visible {
   min-height: 2px;
 }
 
-.week-bar-label,
 .trend-label {
   font-size: 12px;
   color: var(--ink-muted);
@@ -502,8 +540,8 @@ input:focus-visible {
   .best-grid {
     grid-template-columns: 1fr;
   }
-  .hero-number {
-    font-size: 48px;
+  .body-figure svg {
+    width: 108px;
   }
 }
 
