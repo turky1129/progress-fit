@@ -24,7 +24,7 @@ import {
   dummySessions,
 } from './data/dummy';
 
-type Tab = 'journal' | 'record';
+type Tab = 'home' | 'journal' | 'body';
 type Theme = 'forest' | 'light' | 'cyan';
 
 const THEMES: { id: Theme; label: string }[] = [
@@ -57,6 +57,15 @@ function TabIcon({ tab }: { tab: Tab }) {
     strokeLinejoin: 'round' as const,
     'aria-hidden': true,
   };
+  if (tab === 'body') {
+    return (
+      <svg {...common}>
+        <rect x="5" y="5" width="14" height="14" rx="3" />
+        <path d="M9 9.5h6" />
+        <path d="M12 13v3" />
+      </svg>
+    );
+  }
   if (tab === 'journal') {
     return (
       <svg {...common}>
@@ -68,8 +77,9 @@ function TabIcon({ tab }: { tab: Tab }) {
   }
   return (
     <svg {...common}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 8v8M8 12h8" />
+      <path d="M4 11 12 4l8 7" />
+      <path d="M6 9.5V20h12V9.5" />
+      <path d="M12 17v-4M10 15h4" />
     </svg>
   );
 }
@@ -81,7 +91,8 @@ function formatDate(date: string): string {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>('journal');
+  const [tab, setTab] = useState<Tab>('home');
+  const [recording, setRecording] = useState(false);
   const [theme, setTheme] = useState<Theme>(loadTheme);
   // 土台段階では状態はメモリ上のみ。永続化・保存先は未決定（MIGRATION_PLAN参照）。
   const [sessions, setSessions] = useState<Session[]>(dummySessions);
@@ -118,22 +129,35 @@ export default function App() {
       </header>
 
       <main className="app-main">
-        {tab === 'journal' && <Journal sessions={sessions} memos={memos} />}
-        {tab === 'record' && (
+        {recording ? (
           <Record
             sessions={sessions}
             setSessions={setSessions}
             memos={memos}
             setMemos={setMemos}
+            onBack={() => setRecording(false)}
           />
+        ) : (
+          <>
+            {tab === 'home' && (
+              <Home
+                sessions={sessions}
+                onStart={() => setRecording(true)}
+                onOpenJournal={() => setTab('journal')}
+              />
+            )}
+            {tab === 'journal' && <Journal sessions={sessions} memos={memos} />}
+            {tab === 'body' && <BodyComposition />}
+          </>
         )}
       </main>
 
       <nav className="tab-bar" aria-label="画面切替">
         {(
           [
+            { id: 'home', label: 'ホーム' },
             { id: 'journal', label: '日誌' },
-            { id: 'record', label: '記録' },
+            { id: 'body', label: '体組成' },
           ] as { id: Tab; label: string }[]
         ).map((t) => (
           <button
@@ -141,7 +165,10 @@ export default function App() {
             type="button"
             className={tab === t.id ? 'tab tab-active' : 'tab'}
             aria-pressed={tab === t.id}
-            onClick={() => setTab(t.id)}
+            onClick={() => {
+              setRecording(false);
+              setTab(t.id);
+            }}
           >
             <TabIcon tab={t.id} />
             <span>{t.label}</span>
@@ -238,40 +265,149 @@ function BodyFigure({
   );
 }
 
-function Journal({ sessions, memos }: { sessions: Session[]; memos: ExerciseMemo[] }) {
+function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
   const muscle = useMemo(
     () => muscleGroupSessions(sessions, EXERCISE_MUSCLE_GROUPS),
     [sessions],
   );
-  const sorted = [...sessions].sort((a, b) => b.date.localeCompare(a.date));
-
   return (
-    <section aria-label="トレーニング日誌">
-      <div className="hero">
-        <div className="hero-head">
-          <p className="hero-label">
-            過去7日の部位（{formatDate(muscle.from)}〜{formatDate(muscle.to)}）
-          </p>
-          <p className="hero-note">濃いほど回数が多い</p>
-        </div>
+    <div className="card heatmap-card">
+      <p className="hero-label">
+        過去7日の部位（{formatDate(muscle.from)}〜{formatDate(muscle.to)}）
+      </p>
+      <div className="heatmap-row">
         <div className="body-map">
           <BodyFigure side="front" counts={muscle.counts} />
           <BodyFigure side="back" counts={muscle.counts} />
         </div>
-        <div className="muscle-chips">
+        <ul className="muscle-counts">
           {MUSCLE_GROUPS.map((group) => (
-            <span
+            <li
               key={group}
-              className={
-                muscle.counts[group] > 0 ? 'muscle-chip' : 'muscle-chip muscle-chip-zero'
-              }
+              className={muscle.counts[group] > 0 ? '' : 'muscle-count-zero'}
             >
-              {group} {muscle.counts[group]}回
-            </span>
+              <span>{group}</span>
+              <strong>{muscle.counts[group]}回</strong>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
+    </div>
+  );
+}
 
+function WeeklyCalendar({ sessions }: { sessions: Session[] }) {
+  const latest = sessions.reduce((max, s) => (s.date > max ? s.date : max), '');
+  const base = new Date(`${latest}T00:00:00`);
+  const monday = new Date(base);
+  monday.setDate(base.getDate() - ((base.getDay() + 6) % 7));
+  const trained = new Set(sessions.map((s) => s.date));
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate(),
+    ).padStart(2, '0')}`;
+    return { label: ['月', '火', '水', '木', '金', '土', '日'][i], iso };
+  });
+  return (
+    <div className="card week-card" aria-label="週間カレンダー">
+      {days.map((day) => (
+        <div
+          key={day.iso}
+          className={day.iso === latest ? 'week-day week-day-today' : 'week-day'}
+        >
+          <span>{day.label}</span>
+          <span className="week-dot">
+            {day.iso === latest ? '◎' : trained.has(day.iso) ? '●' : '○'}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PreviousSession({
+  sessions,
+  onOpenJournal,
+}: {
+  sessions: Session[];
+  onOpenJournal: () => void;
+}) {
+  const previous = [...sessions]
+    .filter((s) => s.id !== RECORDING_SESSION_ID)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!previous) return null;
+  const shown = previous.entries.slice(0, 3);
+  const rest = previous.entries.length - shown.length;
+  return (
+    <button type="button" className="card prev-card" onClick={onOpenJournal}>
+      <span className="prev-head">
+        <span className="muted">前回のセッション</span>
+        <span className="muted">
+          {formatDate(previous.date)} {previous.label}
+        </span>
+      </span>
+      {shown.map((entry) => (
+        <span key={entry.exerciseName} className="prev-entry">
+          <span className="entry-name">{entry.exerciseName}</span>
+          <span className="set-pills">
+            {entry.sets.map((set) => (
+              <span
+                key={set.id}
+                className={
+                  set.setType === 'ウォームアップ' ? 'set-pill set-pill-warmup' : 'set-pill'
+                }
+              >
+                {formatKg(set.weightKg)}×{set.reps}
+                {set.setType === 'ウォームアップ' ? ' W' : ''}
+              </span>
+            ))}
+          </span>
+        </span>
+      ))}
+      {rest > 0 && <span className="muted">他{rest}種目</span>}
+    </button>
+  );
+}
+
+function BodyComposition() {
+  return (
+    <section aria-label="体組成">
+      <div className="card">
+        <h2>体組成</h2>
+        <p className="muted">体組成記録との合体でここに入る予定だよ。</p>
+      </div>
+    </section>
+  );
+}
+
+function Home({
+  sessions,
+  onStart,
+  onOpenJournal,
+}: {
+  sessions: Session[];
+  onStart: () => void;
+  onOpenJournal: () => void;
+}) {
+  return (
+    <section aria-label="ホーム" className="home">
+      <MuscleHeatmap sessions={sessions} />
+      <WeeklyCalendar sessions={sessions} />
+      <button type="button" className="start-button" onClick={onStart}>
+        記録を開始
+      </button>
+      <PreviousSession sessions={sessions} onOpenJournal={onOpenJournal} />
+    </section>
+  );
+}
+
+function Journal({ sessions, memos }: { sessions: Session[]; memos: ExerciseMemo[] }) {
+  const sorted = [...sessions].sort((a, b) => b.date.localeCompare(a.date));
+
+  return (
+    <section aria-label="トレーニング日誌">
       <Karte sessions={sessions} memos={memos} />
 
       <h2 className="section-title">セッション</h2>
@@ -329,9 +465,10 @@ interface RecordProps {
   setSessions: React.Dispatch<React.SetStateAction<Session[]>>;
   memos: ExerciseMemo[];
   setMemos: React.Dispatch<React.SetStateAction<ExerciseMemo[]>>;
+  onBack: () => void;
 }
 
-function Record({ sessions, setSessions, memos, setMemos }: RecordProps) {
+function Record({ sessions, setSessions, memos, setMemos, onBack }: RecordProps) {
   const recording = sessions.find((s) => s.id === RECORDING_SESSION_ID);
   const [exercise, setExercise] = useState('ベンチプレス');
   const [weight, setWeight] = useState(DEFAULT_SET['ベンチプレス'].weightKg);
@@ -425,10 +562,31 @@ function Record({ sessions, setSessions, memos, setMemos }: RecordProps) {
 
   return (
     <section aria-label="トレーニング記録">
+      <button type="button" className="back-button" onClick={onBack}>
+        ← ホームへ戻る
+      </button>
       <div className="card">
         <div className="card-head">
           <h2>記録中セッション</h2>
-          <span className="badge">通常</span>
+          <div className="chip-row" role="group" aria-label="セッション区分">
+            {(['normal', 'personal'] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className={recording?.kind === kind ? 'chip chip-active' : 'chip'}
+                aria-pressed={recording?.kind === kind}
+                onClick={() =>
+                  setSessions((prev) =>
+                    prev.map((session) =>
+                      session.id === RECORDING_SESSION_ID ? { ...session, kind } : session,
+                    ),
+                  )
+                }
+              >
+                {SESSION_KIND_LABEL[kind]}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="chip-row" role="group" aria-label="種目">
           {EXERCISE_NAMES.map((name) => (

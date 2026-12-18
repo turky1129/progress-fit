@@ -205,7 +205,7 @@ input:focus-visible {
 /* --- 日誌 --- */
 
 .hero {
-  padding: 16px 4px 4px;
+  padding: 8px 4px 0;
 }
 
 .hero-head {
@@ -230,9 +230,7 @@ input:focus-visible {
 
 .body-map {
   display: flex;
-  justify-content: center;
-  gap: 24px;
-  margin-top: 8px;
+  gap: 14px;
 }
 
 .body-figure {
@@ -241,7 +239,7 @@ input:focus-visible {
 }
 
 .body-figure svg {
-  width: 124px;
+  width: 72px;
   height: auto;
   display: block;
 }
@@ -535,7 +533,7 @@ input:focus-visible {
 
 @media (max-width: 420px) {
   .body-figure svg {
-    width: 108px;
+    width: 64px;
   }
   .best-number {
     font-size: 23px;
@@ -588,4 +586,117 @@ input:focus-visible {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* --- ホーム --- */
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home .card {
+  margin: 0;
+}
+
+.heatmap-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 8px;
+}
+
+.muscle-counts {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+}
+
+.muscle-counts li {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.muscle-count-zero {
+  color: var(--ink-muted);
+}
+
+.week-card {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 18px;
+}
+
+.week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.week-dot {
+  font-size: 16px;
+  color: var(--accent);
+}
+
+.week-day-today {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.week-day-today .week-dot {
+  color: #e0442e;
+}
+
+.start-button {
+  min-height: 60px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.prev-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  width: 100%;
+}
+
+.prev-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.prev-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.back-button {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
