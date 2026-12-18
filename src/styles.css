@@ -603,12 +603,14 @@ input:focus-visible {
 .heatmap-row {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
   margin-top: 8px;
 }
 
 .muscle-counts {
-  flex: 1;
+  flex: none;
+  width: 104px;
+  margin-left: auto;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -624,6 +626,7 @@ input:focus-visible {
 
 .muscle-count-zero {
   color: var(--ink-muted);
+  opacity: 0.45;
 }
 
 .week-card {

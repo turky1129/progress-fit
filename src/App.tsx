@@ -180,6 +180,12 @@ export default function App() {
 }
 
 /** 回数→赤みの濃さ。0回は色なし、3回以上で最大 */
+function heatColor(count: number): string {
+  if (count >= 3) return '#f0442e';
+  if (count === 2) return '#e05a3e';
+  return '#e08a76';
+}
+
 function heatOpacity(count: number): number {
   if (count <= 0) return 0;
   if (count === 1) return 0.45;
@@ -199,7 +205,20 @@ function BodyFigure({
     opacity: heatOpacity(counts[group]),
   });
   const base = { fill: 'var(--surface-2)' };
-  const skin = { fill: 'var(--ink-muted)', opacity: 0.55 };
+  const skin = { fill: 'var(--ink-muted)', opacity: 0.5 };
+  // 脚は前面・背面共通（太もも＋ふくらはぎ）
+  const legs = (
+    <>
+      <path d="M72 150 Q84 144 96 150 L94 216 Q84 224 75 216 Z" {...base} />
+      <path d="M104 150 Q116 144 128 150 L125 216 Q116 224 106 216 Z" {...base} />
+      <path d="M72 150 Q84 144 96 150 L94 216 Q84 224 75 216 Z" {...heat('脚')} />
+      <path d="M104 150 Q116 144 128 150 L125 216 Q116 224 106 216 Z" {...heat('脚')} />
+      <path d="M76 220 Q85 214 93 220 L91 272 Q84 278 78 272 Z" {...base} />
+      <path d="M107 220 Q115 214 124 220 L122 272 Q116 278 109 272 Z" {...base} />
+      <path d="M76 220 Q85 214 93 220 L91 272 Q84 278 78 272 Z" {...heat('脚')} />
+      <path d="M107 220 Q115 214 124 220 L122 272 Q116 278 109 272 Z" {...heat('脚')} />
+    </>
+  );
   return (
     <figure className="body-figure">
       <svg
@@ -207,56 +226,45 @@ function BodyFigure({
         role="img"
         aria-label={side === 'front' ? '前面の部位ヒートマップ' : '背面の部位ヒートマップ'}
       >
-        <circle cx="100" cy="30" r="19" {...skin} />
-        <rect x="91" y="46" width="18" height="16" rx="6" {...skin} />
-        <path d="M68 62 Q100 50 132 62 L126 150 Q100 160 74 150 Z" {...base} />
-        {/* 腕 */}
-        <rect x="42" y="68" width="19" height="62" rx="9" {...base} transform="rotate(9 51 99)" />
-        <rect x="139" y="68" width="19" height="62" rx="9" {...base} transform="rotate(-9 148 99)" />
-        <rect x="42" y="68" width="19" height="62" rx="9" {...heat('腕')} transform="rotate(9 51 99)" />
-        <rect x="139" y="68" width="19" height="62" rx="9" {...heat('腕')} transform="rotate(-9 148 99)" />
-        <rect x="34" y="126" width="16" height="56" rx="8" {...base} transform="rotate(5 42 154)" />
-        <rect x="150" y="126" width="16" height="56" rx="8" {...base} transform="rotate(-5 158 154)" />
-        {/* 肩 */}
-        <circle cx="63" cy="66" r="15" {...base} />
-        <circle cx="137" cy="66" r="15" {...base} />
-        <circle cx="63" cy="66" r="15" {...heat('肩')} />
-        <circle cx="137" cy="66" r="15" {...heat('肩')} />
+        {/* 頭・首 */}
+        <ellipse cx="100" cy="28" rx="16" ry="19" {...skin} />
+        <path d="M92 44 h16 l3 14 h-22 Z" {...skin} />
+        {/* 腕（上腕＋前腕、体側に沿わせる） */}
+        <path d="M64 58 Q48 62 44 84 L40 128 Q46 136 54 132 L62 96 Z" {...base} />
+        <path d="M136 58 Q152 62 156 84 L160 128 Q154 136 146 132 L138 96 Z" {...base} />
+        <path d="M64 58 Q48 62 44 84 L40 128 Q46 136 54 132 L62 96 Z" {...heat('腕')} />
+        <path d="M136 58 Q152 62 156 84 L160 128 Q154 136 146 132 L138 96 Z" {...heat('腕')} />
+        <path d="M41 130 Q48 126 54 132 L52 176 Q46 182 41 176 Z" {...base} />
+        <path d="M159 130 Q152 126 146 132 L148 176 Q154 182 159 176 Z" {...base} />
+        {/* 胴体（肩幅→くびれ→骨盤） */}
+        <path
+          d="M66 56 Q100 46 134 56 Q130 96 124 122 Q122 142 128 154 Q100 164 72 154 Q78 142 76 122 Q70 96 66 56 Z"
+          {...base}
+        />
+        {/* 肩（三角筋） */}
+        <path d="M66 54 Q50 56 46 74 Q56 84 68 78 Q72 64 66 54 Z" {...base} />
+        <path d="M134 54 Q150 56 154 74 Q144 84 132 78 Q128 64 134 54 Z" {...base} />
+        <path d="M66 54 Q50 56 46 74 Q56 84 68 78 Q72 64 66 54 Z" {...heat('肩')} />
+        <path d="M134 54 Q150 56 154 74 Q144 84 132 78 Q128 64 134 54 Z" {...heat('肩')} />
         {side === 'front' ? (
           <>
-            {/* 胸 */}
-            <ellipse cx="84" cy="88" rx="17" ry="13" {...heat('胸')} />
-            <ellipse cx="116" cy="88" rx="17" ry="13" {...heat('胸')} />
-            {/* 腹 */}
-            <rect x="88" y="106" width="24" height="40" rx="7" {...heat('腹')} />
-            {/* 脚 */}
-            <rect x="73" y="154" width="23" height="70" rx="10" {...base} />
-            <rect x="104" y="154" width="23" height="70" rx="10" {...base} />
-            <rect x="73" y="154" width="23" height="70" rx="10" {...heat('脚')} />
-            <rect x="104" y="154" width="23" height="70" rx="10" {...heat('脚')} />
-            <rect x="76" y="228" width="18" height="52" rx="8" {...base} />
-            <rect x="106" y="228" width="18" height="52" rx="8" {...base} />
-            <rect x="76" y="228" width="18" height="52" rx="8" {...heat('脚')} />
-            <rect x="106" y="228" width="18" height="52" rx="8" {...heat('脚')} />
+            {/* 胸（大胸筋） */}
+            <path d="M98 66 Q82 60 72 72 Q74 90 88 94 Q97 92 98 84 Z" {...heat('胸')} />
+            <path d="M102 66 Q118 60 128 72 Q126 90 112 94 Q103 92 102 84 Z" {...heat('胸')} />
+            {/* 腹（腹直筋） */}
+            <path d="M88 100 Q100 96 112 100 L110 142 Q100 147 90 142 Z" {...heat('腹')} />
+            {legs}
           </>
         ) : (
           <>
-            {/* 背中 */}
-            <path d="M76 70 Q100 60 124 70 L120 128 Q100 140 80 128 Z" {...heat('背中')} />
-            <rect x="88" y="128" width="24" height="24" rx="7" {...heat('背中')} />
-            {/* 脚（臀部・裏もも・ふくらはぎ） */}
-            <ellipse cx="86" cy="160" rx="15" ry="12" {...base} />
-            <ellipse cx="114" cy="160" rx="15" ry="12" {...base} />
-            <ellipse cx="86" cy="160" rx="15" ry="12" {...heat('脚')} />
-            <ellipse cx="114" cy="160" rx="15" ry="12" {...heat('脚')} />
-            <rect x="73" y="174" width="23" height="54" rx="10" {...base} />
-            <rect x="104" y="174" width="23" height="54" rx="10" {...base} />
-            <rect x="73" y="174" width="23" height="54" rx="10" {...heat('脚')} />
-            <rect x="104" y="174" width="23" height="54" rx="10" {...heat('脚')} />
-            <rect x="76" y="232" width="18" height="48" rx="8" {...base} />
-            <rect x="106" y="232" width="18" height="48" rx="8" {...base} />
-            <rect x="76" y="232" width="18" height="48" rx="8" {...heat('脚')} />
-            <rect x="106" y="232" width="18" height="48" rx="8" {...heat('脚')} />
+            {/* 背中（僧帽筋＋広背筋） */}
+            <path d="M100 54 L126 66 Q122 104 112 130 Q100 138 88 130 Q78 104 74 66 Z" {...heat('背中')} />
+            {/* 臀部 */}
+            <path d="M74 140 Q86 132 98 140 L96 158 Q84 163 76 156 Z" {...base} />
+            <path d="M126 140 Q114 132 102 140 L104 158 Q116 163 124 156 Z" {...base} />
+            <path d="M74 140 Q86 132 98 140 L96 158 Q84 163 76 156 Z" {...heat('脚')} />
+            <path d="M126 140 Q114 132 102 140 L104 158 Q116 163 124 156 Z" {...heat('脚')} />
+            {legs}
           </>
         )}
       </svg>
@@ -287,7 +295,15 @@ function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
               className={muscle.counts[group] > 0 ? '' : 'muscle-count-zero'}
             >
               <span>{group}</span>
-              <strong>{muscle.counts[group]}回</strong>
+              <strong
+                style={
+                  muscle.counts[group] > 0
+                    ? { color: heatColor(muscle.counts[group]) }
+                    : undefined
+                }
+              >
+                {muscle.counts[group]}回
+              </strong>
             </li>
           ))}
         </ul>
