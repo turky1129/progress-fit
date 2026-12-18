@@ -16,10 +16,9 @@
 ## 構成
 
 - React + Vite + TypeScript。Nodeは開発道具としてのみ使い、本番は静的ファイルだけをGitHub Pagesに置く。
-- ドメインモデルと計算ロジック（ボリューム、推定1RM、PR判定）は `src/domain/` に分離。
+- ドメインモデルと計算ロジック（ボリューム、推定1RM、PR判定、部位ヒートマップ集計）は `src/domain/` に分離。日誌上部は過去7日の部位ヒートマップ（やった部位が回数に応じて赤くなる）。
 - ダミーデータは `src/data/dummy.ts`。画面は日誌／記録／カルテの3画面。
-- pushするとGitHub Actions（`.github/workflows/deploy.yml`）がビルドしてPagesへデプロイする。
-  PagesのSourceを「GitHub Actions」に切り替える必要がある（SETUP.md参照）。
+- pushするとGitHub Actions（`.github/workflows/deploy.yml`）がビルドしてPagesへデプロイする（PagesのSourceはGitHub Actionsに切替済み）。
 
 ## 開発コマンド
 
@@ -32,6 +31,6 @@ npm run build
 
 ## 次のステップ
 
-1. PagesのSourceをGitHub Actionsへ切り替え、スマホでプレビューを確認する。
-2. 書き出したスナップショットを取り込んで、実データ規模での表示・PR判定・パーソナル分離・ベンチプレス20kg×20ウォームアップ除外が一致するか検証する。
-3. 保存先と認証、リリース範囲を決める。
+1. 書き出したスナップショットを取り込んで、実データ規模での表示・PR判定・パーソナル分離・ベンチプレス20kg×20ウォームアップ除外が一致するか検証する。
+2. 保存先と認証、リリース範囲を決める。
+3. UIの磨き込み（実データの密度を見ながら）。
