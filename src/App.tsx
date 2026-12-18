@@ -4,10 +4,8 @@ import {
   bestWeightSet,
   entryMaxWeight,
   formatKg,
-  formatVolume,
   muscleGroupSessions,
   rmTrend,
-  sessionVolume,
 } from './domain/calculations';
 import type {
   ExerciseMemo,
@@ -293,7 +291,6 @@ function Journal({ sessions }: { sessions: Session[] }) {
               {SESSION_KIND_LABEL[session.kind]}
             </span>
           </div>
-          <p className="card-volume">総ボリューム {formatVolume(sessionVolume(session))}kg</p>
           <ul className="entry-list">
             {session.entries.map((entry) => (
               <li key={entry.exerciseName} className="entry">
@@ -304,14 +301,21 @@ function Journal({ sessions }: { sessions: Session[] }) {
                     <span className="entry-max-unit">kg</span>
                   </span>
                 </div>
-                <p className="entry-sets">
-                  {entry.sets
-                    .map(
-                      (s) =>
-                        `${formatKg(s.weightKg)}×${s.reps}${s.setType === 'ウォームアップ' ? '（W）' : ''}`,
-                    )
-                    .join(' / ')}
-                </p>
+                <div className="set-pills">
+                  {entry.sets.map((s) => (
+                    <span
+                      key={s.id}
+                      className={
+                        s.setType === 'ウォームアップ'
+                          ? 'set-pill set-pill-warmup'
+                          : 'set-pill'
+                      }
+                    >
+                      {formatKg(s.weightKg)}×{s.reps}
+                      {s.setType === 'ウォームアップ' ? ' W' : ''}
+                    </span>
+                  ))}
+                </div>
               </li>
             ))}
           </ul>
@@ -432,10 +436,6 @@ function Record({ sessions, setSessions, memos, setMemos }: RecordProps) {
           <h2>記録中セッション</h2>
           <span className="badge">通常</span>
         </div>
-        <p className="muted">
-          ダミーデータ。追加したセットはこの画面を開いている間だけ保持され、日誌・カルテにも反映されるよ。
-        </p>
-
         <div className="chip-row" role="group" aria-label="種目">
           {EXERCISE_NAMES.map((name) => (
             <button
@@ -552,9 +552,7 @@ function Record({ sessions, setSessions, memos, setMemos }: RecordProps) {
 
       <div className="card">
         <h2>データの持ち出し</h2>
-        <p className="muted">
-          現在の状態（ダミー）をJSONで書き出す。保存先が決まるまでの移管手段として用意してあるよ。
-        </p>
+        <p className="muted">現在の状態（ダミー）をJSONで書き出す。</p>
         <button type="button" className="button-ghost" onClick={exportJson}>
           全データをJSONで書き出す
         </button>
@@ -604,6 +602,66 @@ function Stepper({
   );
 }
 
+function TrendChart({
+  points,
+  exercise,
+}: {
+  points: { date: string; estimatedRm: number }[];
+  exercise: string;
+}) {
+  const width = 340;
+  const height = 150;
+  const padX = 26;
+  const padTop = 24;
+  const padBottom = 26;
+  const values = points.map((p) => p.estimatedRm);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = Math.max(max - min, 4);
+  const lo = min - span * 0.25;
+  const hi = max + span * 0.25;
+  const x = (i: number) =>
+    points.length === 1
+      ? width / 2
+      : padX + (i / (points.length - 1)) * (width - padX * 2);
+  const y = (v: number) =>
+    padTop + (1 - (v - lo) / (hi - lo)) * (height - padTop - padBottom);
+  const line = points.map((p, i) => `${x(i)},${y(p.estimatedRm)}`).join(' ');
+  return (
+    <svg
+      className="trend-svg"
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={`${exercise}の推定1RM推移`}
+    >
+      <polyline
+        points={line}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {points.map((p, i) => (
+        <g key={p.date}>
+          <circle cx={x(i)} cy={y(p.estimatedRm)} r="4.5" fill="var(--accent)" />
+          <text
+            x={x(i)}
+            y={y(p.estimatedRm) - 10}
+            textAnchor="middle"
+            className="trend-svg-value"
+          >
+            {p.estimatedRm.toFixed(0)}
+          </text>
+          <text x={x(i)} y={height - 6} textAnchor="middle" className="trend-svg-label">
+            {formatDate(p.date).replace(/（.）/, '')}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 function Karte({ sessions, memos }: { sessions: Session[]; memos: ExerciseMemo[] }) {
   const [exercise, setExercise] = useState('ベンチプレス');
   const [kind, setKind] = useState<SessionKind>('normal');
@@ -611,7 +669,6 @@ function Karte({ sessions, memos }: { sessions: Session[]; memos: ExerciseMemo[]
   const bestRm = bestRmSet(sessions, exercise, kind);
   const bestWeight = bestWeightSet(sessions, exercise, kind);
   const trend = rmTrend(sessions, exercise, kind);
-  const maxTrend = Math.max(...trend.map((p) => p.estimatedRm), 1);
   const memo = memos.find((m) => m.exerciseName === exercise);
 
   return (
@@ -643,10 +700,6 @@ function Karte({ sessions, memos }: { sessions: Session[]; memos: ExerciseMemo[]
           </button>
         ))}
       </div>
-      <p className="muted">
-        最高記録は通常／パーソナルで分けて判定するよ。ウォームアップは候補に入らない。
-      </p>
-
       <div className="best-grid">
         <div className="card best-card">
           <p className="best-label">最高RMセット</p>
@@ -681,18 +734,7 @@ function Karte({ sessions, memos }: { sessions: Session[]; memos: ExerciseMemo[]
       <div className="card">
         <h2>推定1RMの推移</h2>
         {trend.length > 0 ? (
-          <div className="trend-chart" role="img" aria-label={`${exercise}の推定1RM推移`}>
-            {trend.map((point) => (
-              <div key={point.date} className="trend-bar-wrap">
-                <span className="trend-value">{point.estimatedRm.toFixed(0)}</span>
-                <div
-                  className="trend-bar"
-                  style={{ height: `${Math.max((point.estimatedRm / maxTrend) * 100, 6)}%` }}
-                />
-                <span className="trend-label">{formatDate(point.date)}</span>
-              </div>
-            ))}
-          </div>
+          <TrendChart points={trend} exercise={exercise} />
         ) : (
           <p className="muted">推移を描ける記録がまだないよ。</p>
         )}
