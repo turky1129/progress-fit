@@ -456,8 +456,14 @@ input:focus-visible {
   font-weight: 600;
 }
 
+.section-title {
+  margin: 24px 4px 4px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
 .memo-toggle {
-  margin-top: 16px;
+  margin-top: 4px;
   min-height: 44px;
   padding: 8px 0;
   border: none;

@@ -24,7 +24,7 @@ import {
   dummySessions,
 } from './data/dummy';
 
-type Tab = 'journal' | 'record' | 'karte';
+type Tab = 'journal' | 'record';
 type Theme = 'forest' | 'light' | 'cyan';
 
 const THEMES: { id: Theme; label: string }[] = [
@@ -66,17 +66,10 @@ function TabIcon({ tab }: { tab: Tab }) {
       </svg>
     );
   }
-  if (tab === 'record') {
-    return (
-      <svg {...common}>
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M12 8v8M8 12h8" />
-      </svg>
-    );
-  }
   return (
     <svg {...common}>
-      <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 8v8M8 12h8" />
     </svg>
   );
 }
@@ -125,7 +118,7 @@ export default function App() {
       </header>
 
       <main className="app-main">
-        {tab === 'journal' && <Journal sessions={sessions} />}
+        {tab === 'journal' && <Journal sessions={sessions} memos={memos} />}
         {tab === 'record' && (
           <Record
             sessions={sessions}
@@ -134,7 +127,6 @@ export default function App() {
             setMemos={setMemos}
           />
         )}
-        {tab === 'karte' && <Karte sessions={sessions} memos={memos} />}
       </main>
 
       <nav className="tab-bar" aria-label="画面切替">
@@ -142,7 +134,6 @@ export default function App() {
           [
             { id: 'journal', label: '日誌' },
             { id: 'record', label: '記録' },
-            { id: 'karte', label: 'カルテ' },
           ] as { id: Tab; label: string }[]
         ).map((t) => (
           <button
@@ -247,7 +238,7 @@ function BodyFigure({
   );
 }
 
-function Journal({ sessions }: { sessions: Session[] }) {
+function Journal({ sessions, memos }: { sessions: Session[]; memos: ExerciseMemo[] }) {
   const muscle = useMemo(
     () => muscleGroupSessions(sessions, EXERCISE_MUSCLE_GROUPS),
     [sessions],
@@ -281,6 +272,9 @@ function Journal({ sessions }: { sessions: Session[] }) {
         </div>
       </div>
 
+      <Karte sessions={sessions} memos={memos} />
+
+      <h2 className="section-title">セッション</h2>
       {sorted.map((session) => (
         <article key={session.id} className="card">
           <div className="card-head">
@@ -450,6 +444,43 @@ function Record({ sessions, setSessions, memos, setMemos }: RecordProps) {
           ))}
         </div>
 
+        <button
+          type="button"
+          className="memo-toggle"
+          aria-expanded={memoOpen}
+          onClick={() => setMemoOpen((open) => !open)}
+        >
+          {exercise}のメモ{memoOpen ? 'を閉じる' : 'を開く'}
+        </button>
+        {memoOpen && (
+          <div className="memo-box">
+            {memo && memo.lines.length > 0 ? (
+              <ul className="memo-lines">
+                {memo.lines.map((line, i) => (
+                  <li key={`${line}-${i}`}>{line}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">メモはまだないよ。</p>
+            )}
+            <div className="memo-append">
+              <input
+                type="text"
+                value={memoDraft}
+                placeholder="1行メモを追記"
+                aria-label="メモ追記"
+                onChange={(e) => setMemoDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') appendMemo();
+                }}
+              />
+              <button type="button" className="button-ghost" onClick={appendMemo}>
+                ＋ 追記する
+              </button>
+            </div>
+          </div>
+        )}
+
         {entry && entry.sets.length > 0 ? (
           <ul className="set-list">
             {entry.sets.map((s, i) => (
@@ -512,42 +543,6 @@ function Record({ sessions, setSessions, memos, setMemos }: RecordProps) {
           </p>
         )}
 
-        <button
-          type="button"
-          className="memo-toggle"
-          aria-expanded={memoOpen}
-          onClick={() => setMemoOpen((open) => !open)}
-        >
-          {exercise}のメモ{memoOpen ? 'を閉じる' : 'を開く'}
-        </button>
-        {memoOpen && (
-          <div className="memo-box">
-            {memo && memo.lines.length > 0 ? (
-              <ul className="memo-lines">
-                {memo.lines.map((line, i) => (
-                  <li key={`${line}-${i}`}>{line}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted">メモはまだないよ。</p>
-            )}
-            <div className="memo-append">
-              <input
-                type="text"
-                value={memoDraft}
-                placeholder="1行メモを追記"
-                aria-label="メモ追記"
-                onChange={(e) => setMemoDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') appendMemo();
-                }}
-              />
-              <button type="button" className="button-ghost" onClick={appendMemo}>
-                ＋ 追記する
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="card">
@@ -673,6 +668,7 @@ function Karte({ sessions, memos }: { sessions: Session[]; memos: ExerciseMemo[]
 
   return (
     <section aria-label="種目カルテ">
+      <h2 className="section-title">種目カルテ</h2>
       <div className="chip-row" role="group" aria-label="種目">
         {EXERCISE_NAMES.map((name) => (
           <button
