@@ -342,7 +342,6 @@ function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
         <div className="body-map">
           <BodyFigure side="front" counts={muscle.counts} />
           <BodyFigure side="back" counts={muscle.counts} />
-          <div className="scan-line" aria-hidden="true" />
         </div>
         <ul className="muscle-counts">
           {MUSCLE_GROUPS.map((group) => (

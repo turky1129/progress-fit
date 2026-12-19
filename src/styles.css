@@ -907,7 +907,7 @@ input:focus-visible {
 
 /* --- 人体図スキャン化（2026-12-19） ---
    画像素材は使わず、既存SVGにグリッド・コーナーブラケット・
-   スキャンライン・熱の発光を重ねる。 */
+   熱の発光を重ねる。 */
 .body-map {
   position: relative;
   padding: 10px 14px 6px;
@@ -944,31 +944,7 @@ input:focus-visible {
   border-bottom-right-radius: 14px;
 }
 
-.scan-line {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  top: 4%;
-  height: 30px;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in srgb, var(--accent) 16%, transparent) 82%,
-    color-mix(in srgb, var(--accent) 55%, transparent) 100%
-  );
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 80%, transparent);
-  animation: scan-sweep 3.8s ease-in-out infinite alternate;
-}
 
-@keyframes scan-sweep {
-  from {
-    top: 2%;
-  }
-  to {
-    top: calc(96% - 30px);
-  }
-}
 
 .body-figure svg {
   filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 22%, transparent));
@@ -980,8 +956,3 @@ input:focus-visible {
   text-indent: 0.34em;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .scan-line {
-    display: none;
-  }
-}
