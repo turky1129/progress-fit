@@ -36,6 +36,10 @@ export interface Session {
   date: string;
   label: string;
   kind: SessionKind;
+  /** HH:MM。開始の押し忘れ等で未設定なら null。あとから修正できる */
+  startedAt?: string | null;
+  /** HH:MM。未終了・終了の押し忘れなら null。あとから修正できる */
+  endedAt?: string | null;
   entries: ExerciseEntry[];
   cardio?: CardioRecord[];
 }

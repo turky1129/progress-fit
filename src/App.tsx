@@ -107,6 +107,19 @@ export default function App() {
     }
   }, [theme]);
 
+  // 開始・終了の押し忘れをあとから直すための時刻修正
+  const updateSessionTime = (
+    id: string,
+    startedAt: string | null,
+    endedAt: string | null,
+  ) => {
+    setSessions((prev) =>
+      prev.map((session) =>
+        session.id === id ? { ...session, startedAt, endedAt } : session,
+      ),
+    );
+  };
+
   return (
     <LazyMotion features={domAnimation} strict>
     <MotionConfig reducedMotion="user">
@@ -144,6 +157,7 @@ export default function App() {
               setSessions={setSessions}
               memos={memos}
               setMemos={setMemos}
+              onUpdateTime={updateSessionTime}
               onBack={() => setRecording(false)}
             />
           ) : (
@@ -155,7 +169,9 @@ export default function App() {
                   onOpenJournal={() => setTab('journal')}
                 />
               )}
-              {tab === 'journal' && <Journal sessions={sessions} memos={memos} />}
+              {tab === 'journal' && (
+                <Journal sessions={sessions} memos={memos} onUpdateTime={updateSessionTime} />
+              )}
               {tab === 'body' && <BodyComposition />}
             </>
           )}
@@ -431,7 +447,134 @@ function Home({
   );
 }
 
-function Journal({ sessions, memos }: { sessions: Session[]; memos: ExerciseMemo[] }) {
+type UpdateSessionTime = (
+  id: string,
+  startedAt: string | null,
+  endedAt: string | null,
+) => void;
+
+function timeToMinutes(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function formatDuration(startedAt: string, endedAt: string): string {
+  const minutes = timeToMinutes(endedAt) - timeToMinutes(startedAt);
+  if (minutes < 60) return `${minutes}分`;
+  const rest = minutes % 60;
+  return rest === 0
+    ? `${Math.floor(minutes / 60)}時間`
+    : `${Math.floor(minutes / 60)}時間${rest}分`;
+}
+
+/**
+ * セッションの開始〜終了時刻の表示と修正。
+ * 開始／終了の押し忘れで時刻がずれた・未設定のまま終わった場合に、
+ * 日誌と記録画面のどちらからでもあとから直せるようにする。
+ */
+function SessionTime({
+  session,
+  onUpdateTime,
+}: {
+  session: Session;
+  onUpdateTime: UpdateSessionTime;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [startDraft, setStartDraft] = useState(session.startedAt ?? '');
+  const [endDraft, setEndDraft] = useState(session.endedAt ?? '');
+  const [error, setError] = useState('');
+
+  const openEditor = () => {
+    setStartDraft(session.startedAt ?? '');
+    setEndDraft(session.endedAt ?? '');
+    setError('');
+    setEditing(true);
+  };
+
+  const save = () => {
+    if (!startDraft && endDraft) {
+      setError('終了だけは入れられないよ。開始時刻も入れてね');
+      return;
+    }
+    if (startDraft && endDraft && timeToMinutes(endDraft) < timeToMinutes(startDraft)) {
+      setError('終了が開始より前になってるよ');
+      return;
+    }
+    onUpdateTime(session.id, startDraft || null, endDraft || null);
+    setEditing(false);
+  };
+
+  if (!editing) {
+    return (
+      <div className="session-time">
+        <span>
+          {session.startedAt ?? '--:--'} 〜 {session.endedAt ?? '未終了'}
+          {session.startedAt && session.endedAt && (
+            <span className="muted">
+              （{formatDuration(session.startedAt, session.endedAt)}）
+            </span>
+          )}
+        </span>
+        <button type="button" className="time-edit-button" onClick={openEditor}>
+          時刻を直す
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="session-time-edit">
+      <div className="time-edit-grid">
+        <label>
+          <span>開始</span>
+          <input
+            type="time"
+            value={startDraft}
+            aria-label="開始時刻"
+            onChange={(e) => setStartDraft(e.target.value)}
+          />
+        </label>
+        <label>
+          <span>終了</span>
+          <input
+            type="time"
+            value={endDraft}
+            aria-label="終了時刻"
+            onChange={(e) => setEndDraft(e.target.value)}
+          />
+        </label>
+      </div>
+      <p className="muted">終了を空欄にすると未終了のままになるよ。</p>
+      {error && (
+        <p className="time-edit-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="time-edit-actions">
+        <button type="button" className="button-primary" onClick={save}>
+          保存する
+        </button>
+        <button
+          type="button"
+          className="button-ghost"
+          onClick={() => setEditing(false)}
+        >
+          キャンセル
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Journal({
+  sessions,
+  memos,
+  onUpdateTime,
+}: {
+  sessions: Session[];
+  memos: ExerciseMemo[];
+  onUpdateTime: UpdateSessionTime;
+}) {
   const sorted = [...sessions].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
@@ -449,6 +592,7 @@ function Journal({ sessions, memos }: { sessions: Session[]; memos: ExerciseMemo
               {SESSION_KIND_LABEL[session.kind]}
             </span>
           </div>
+          <SessionTime session={session} onUpdateTime={onUpdateTime} />
           <ul className="entry-list">
             {session.entries.map((entry) => (
               <li key={entry.exerciseName} className="entry">
@@ -493,10 +637,18 @@ interface RecordProps {
   setSessions: React.Dispatch<React.SetStateAction<Session[]>>;
   memos: ExerciseMemo[];
   setMemos: React.Dispatch<React.SetStateAction<ExerciseMemo[]>>;
+  onUpdateTime: UpdateSessionTime;
   onBack: () => void;
 }
 
-function Record({ sessions, setSessions, memos, setMemos, onBack }: RecordProps) {
+function Record({
+  sessions,
+  setSessions,
+  memos,
+  setMemos,
+  onUpdateTime,
+  onBack,
+}: RecordProps) {
   const recording = sessions.find((s) => s.id === RECORDING_SESSION_ID);
   const [exercise, setExercise] = useState('ベンチプレス');
   const [weight, setWeight] = useState(DEFAULT_SET['ベンチプレス'].weightKg);
@@ -620,6 +772,9 @@ function Record({ sessions, setSessions, memos, setMemos, onBack }: RecordProps)
             ))}
           </div>
         </div>
+        {recording && (
+          <SessionTime session={recording} onUpdateTime={onUpdateTime} />
+        )}
         <div className="chip-row" role="group" aria-label="種目">
           {EXERCISE_NAMES.map((name) => (
             <button

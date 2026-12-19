@@ -31,6 +31,8 @@ export const dummySessions: Session[] = [
     date: '2026-12-07',
     label: '朝トレ',
     kind: 'normal',
+    startedAt: '07:05',
+    endedAt: '08:10',
     entries: [
       {
         exerciseName: 'ベンチプレス',
@@ -47,6 +49,8 @@ export const dummySessions: Session[] = [
     date: '2026-12-09',
     label: 'パーソナル',
     kind: 'personal',
+    startedAt: '10:15',
+    endedAt: '11:15',
     entries: [
       {
         exerciseName: 'ベンチプレス',
@@ -68,6 +72,8 @@ export const dummySessions: Session[] = [
     date: '2026-12-11',
     label: '夜トレ',
     kind: 'normal',
+    startedAt: '19:20',
+    endedAt: null,
     entries: [
       {
         exerciseName: 'スクワット',
@@ -89,6 +95,8 @@ export const dummySessions: Session[] = [
     date: '2026-12-14',
     label: '胸・肩',
     kind: 'normal',
+    startedAt: '18:40',
+    endedAt: '20:05',
     entries: [
       {
         exerciseName: 'ベンチプレス',
@@ -110,6 +118,8 @@ export const dummySessions: Session[] = [
     date: '2026-12-16',
     label: '記録中',
     kind: 'normal',
+    startedAt: '18:30',
+    endedAt: null,
     entries: [
       {
         exerciseName: 'ベンチプレス',

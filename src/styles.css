@@ -202,6 +202,86 @@ input:focus-visible {
   font-weight: 600;
 }
 
+/* --- セッション時刻（開始〜終了・押し忘れ修正） --- */
+
+.session-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.time-edit-button {
+  min-height: 44px;
+  padding: 8px 4px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.session-time-edit {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.time-edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.time-edit-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-muted);
+  min-width: 0;
+}
+
+.time-edit-grid input {
+  min-height: 48px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-1);
+  color: var(--ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-time-edit .muted {
+  margin: 8px 0 0;
+}
+
+.time-edit-error {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e05a3e;
+}
+
+.time-edit-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.time-edit-actions .button-ghost {
+  flex: 1;
+}
+
 /* --- 日誌 --- */
 
 .hero {
