@@ -811,3 +811,96 @@ input:focus-visible {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* --- 深緑×金・深化（2026-12-19） ---
+   背景に奥行き、金の光沢、数字のセリフ体で質感を上げる。
+   他テーマには影響させない。 */
+.app[data-theme='forest'] {
+  --accent-bright: #e3bc3f;
+  background:
+    radial-gradient(120% 60% at 50% -10%, #1e3d2b 0%, transparent 60%),
+    radial-gradient(90% 50% at 85% 110%, #17301f 0%, transparent 55%),
+    var(--canvas);
+  background-attachment: fixed;
+}
+
+.app[data-theme='forest'] .app-header h1 {
+  letter-spacing: 0.09em;
+  font-weight: 800;
+  background: linear-gradient(180deg, #f6e7bd 0%, var(--accent-bright) 55%, #a37f1a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.app[data-theme='forest'] .dummy-note {
+  letter-spacing: 0.14em;
+  font-size: 11px;
+}
+
+.app[data-theme='forest'] .card {
+  background: linear-gradient(165deg, #182b20 0%, var(--surface-1) 55%, #101f16 100%);
+  border-color: #c9a22738;
+  border-radius: 18px;
+  box-shadow:
+    0 10px 28px #00000055,
+    inset 0 1px 0 #f2ead814;
+}
+
+.app[data-theme='forest'] .heatmap-card {
+  background:
+    radial-gradient(70% 90% at 30% 45%, #f0442e14 0%, transparent 60%),
+    linear-gradient(165deg, #1a2f22 0%, var(--surface-1) 55%, #101f16 100%);
+}
+
+.app[data-theme='forest'] .muscle-counts strong {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 17px;
+}
+
+.app[data-theme='forest'] .best-number {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 31px;
+  color: #f6e7bd;
+}
+
+.app[data-theme='forest'] .chip-active,
+.app[data-theme='forest'] .button-primary {
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+  box-shadow: 0 4px 16px #c9a2273d;
+}
+
+.app[data-theme='forest'] .start-button {
+  border-radius: 999px;
+  letter-spacing: 0.08em;
+  background: linear-gradient(180deg, #ecc95a 0%, var(--accent) 70%, #b18e1e 100%);
+  box-shadow:
+    0 10px 28px #c9a2274d,
+    inset 0 1px 0 #fff8dd88;
+}
+
+.app[data-theme='forest'] .set-pill {
+  background: #c9a2271a;
+  border: 1px solid #c9a22740;
+}
+
+.app[data-theme='forest'] .set-pill-warmup {
+  background: transparent;
+  border-color: var(--hairline);
+}
+
+.app[data-theme='forest'] .week-dot {
+  text-shadow: 0 0 10px #c9a22788;
+}
+
+.app[data-theme='forest'] .tab-bar {
+  background: #101f16e0;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top-color: #c9a22738;
+}
+
+.app[data-theme='forest'] .tab-indicator {
+  background: linear-gradient(180deg, #c9a22730, #c9a2271a);
+  border: 1px solid #c9a22745;
+}
