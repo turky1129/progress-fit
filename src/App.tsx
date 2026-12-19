@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LazyMotion, domAnimation, m, useReducedMotion } from 'motion/react';
+import { LazyMotion, MotionConfig, domAnimation, m, useReducedMotion } from 'motion/react';
 import {
   bestRmSet,
   bestWeightSet,
@@ -108,6 +108,8 @@ export default function App() {
   }, [theme]);
 
   return (
+    <LazyMotion features={domAnimation} strict>
+    <MotionConfig reducedMotion="user">
     <div className="app" data-theme={theme}>
       <header className="app-header">
         <div>
@@ -130,27 +132,34 @@ export default function App() {
       </header>
 
       <main className="app-main">
-        {recording ? (
-          <Record
-            sessions={sessions}
-            setSessions={setSessions}
-            memos={memos}
-            setMemos={setMemos}
-            onBack={() => setRecording(false)}
-          />
-        ) : (
-          <>
-            {tab === 'home' && (
-              <Home
-                sessions={sessions}
-                onStart={() => setRecording(true)}
-                onOpenJournal={() => setTab('journal')}
-              />
-            )}
-            {tab === 'journal' && <Journal sessions={sessions} memos={memos} />}
-            {tab === 'body' && <BodyComposition />}
-          </>
-        )}
+        <m.div
+          key={recording ? 'record' : tab}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {recording ? (
+            <Record
+              sessions={sessions}
+              setSessions={setSessions}
+              memos={memos}
+              setMemos={setMemos}
+              onBack={() => setRecording(false)}
+            />
+          ) : (
+            <>
+              {tab === 'home' && (
+                <Home
+                  sessions={sessions}
+                  onStart={() => setRecording(true)}
+                  onOpenJournal={() => setTab('journal')}
+                />
+              )}
+              {tab === 'journal' && <Journal sessions={sessions} memos={memos} />}
+              {tab === 'body' && <BodyComposition />}
+            </>
+          )}
+        </m.div>
       </main>
 
       <nav className="tab-bar" aria-label="画面切替">
@@ -177,6 +186,8 @@ export default function App() {
         ))}
       </nav>
     </div>
+    </MotionConfig>
+    </LazyMotion>
   );
 }
 
@@ -661,7 +672,6 @@ function Record({ sessions, setSessions, memos, setMemos, onBack }: RecordProps)
         )}
 
         {entry && entry.sets.length > 0 ? (
-          <LazyMotion features={domAnimation} strict>
             <ul className="set-list">
               {entry.sets.map((s, i) => (
                 <m.li
@@ -684,7 +694,6 @@ function Record({ sessions, setSessions, memos, setMemos, onBack }: RecordProps)
                 </m.li>
               ))}
             </ul>
-          </LazyMotion>
         ) : (
           <p className="muted">この種目はまだセットがないよ。下から1セット目を記録しよう。</p>
         )}
