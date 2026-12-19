@@ -245,9 +245,22 @@ function BodyFigure({
   const heat = (group: MuscleGroup) => ({
     fill: '#e0442e',
     opacity: heatOpacity(counts[group]),
+    style:
+      counts[group] > 0
+        ? { filter: 'drop-shadow(0 0 5px rgba(224, 68, 46, 0.65))' }
+        : undefined,
   });
-  const base = { fill: 'var(--surface-2)' };
-  const skin = { fill: 'var(--ink-muted)', opacity: 0.5 };
+  const base = {
+    fill: 'var(--surface-2)',
+    stroke: 'var(--hairline)',
+    strokeWidth: 0.8,
+  };
+  const skin = {
+    fill: 'var(--ink-muted)',
+    opacity: 0.5,
+    stroke: 'var(--hairline)',
+    strokeWidth: 0.8,
+  };
   // 脚は前面・背面共通（太もも＋ふくらはぎ）
   const legs = (
     <>
@@ -329,6 +342,7 @@ function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
         <div className="body-map">
           <BodyFigure side="front" counts={muscle.counts} />
           <BodyFigure side="back" counts={muscle.counts} />
+          <div className="scan-line" aria-hidden="true" />
         </div>
         <ul className="muscle-counts">
           {MUSCLE_GROUPS.map((group) => (

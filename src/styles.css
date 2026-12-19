@@ -904,3 +904,84 @@ input:focus-visible {
   background: linear-gradient(180deg, #c9a22730, #c9a2271a);
   border: 1px solid #c9a22745;
 }
+
+/* --- 人体図スキャン化（2026-12-19） ---
+   画像素材は使わず、既存SVGにグリッド・コーナーブラケット・
+   スキャンライン・熱の発光を重ねる。 */
+.body-map {
+  position: relative;
+  padding: 10px 14px 6px;
+  border-radius: 14px;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--accent) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 8%, transparent) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+.body-map::before,
+.body-map::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-color: var(--accent);
+  border-style: solid;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.body-map::before {
+  top: 0;
+  left: 0;
+  border-width: 2px 0 0 2px;
+  border-top-left-radius: 14px;
+}
+
+.body-map::after {
+  right: 0;
+  bottom: 0;
+  border-width: 0 2px 2px 0;
+  border-bottom-right-radius: 14px;
+}
+
+.scan-line {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 4%;
+  height: 30px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 16%, transparent) 82%,
+    color-mix(in srgb, var(--accent) 55%, transparent) 100%
+  );
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 80%, transparent);
+  animation: scan-sweep 3.8s ease-in-out infinite alternate;
+}
+
+@keyframes scan-sweep {
+  from {
+    top: 2%;
+  }
+  to {
+    top: calc(96% - 30px);
+  }
+}
+
+.body-figure svg {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 22%, transparent));
+}
+
+.body-figure figcaption {
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-line {
+    display: none;
+  }
+}
