@@ -638,7 +638,33 @@ input:focus-visible {
   border-top: 1px solid var(--hairline);
 }
 
+.tab-indicator {
+  position: absolute;
+  top: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  left: calc(16px + var(--tab-index, 0) * ((100% - 48px) / 3 + 8px));
+  width: calc((100% - 48px) / 3);
+  border-radius: 12px;
+  background: var(--surface-2);
+  transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 648px) {
+  .tab-indicator {
+    left: calc(50% - 308px + var(--tab-index, 0) * 208px);
+    width: 200px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-indicator {
+    transition: none;
+  }
+}
+
 .tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
   max-width: 200px;
   min-height: 52px;
@@ -657,7 +683,6 @@ input:focus-visible {
 
 .tab-active {
   color: var(--accent);
-  background: var(--surface-2);
   font-weight: 700;
 }
 

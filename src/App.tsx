@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LazyMotion, MotionConfig, domAnimation, m, useReducedMotion } from 'motion/react';
+import {
+  AnimatePresence,
+  LazyMotion,
+  MotionConfig,
+  domAnimation,
+  m,
+  useReducedMotion,
+} from 'motion/react';
 import {
   bestRmSet,
   bestWeightSet,
@@ -178,7 +185,12 @@ export default function App() {
         </m.div>
       </main>
 
-      <nav className="tab-bar" aria-label="画面切替">
+      <nav
+        className="tab-bar"
+        aria-label="画面切替"
+        style={{ '--tab-index': ['home', 'journal', 'body'].indexOf(tab) } as React.CSSProperties}
+      >
+        <span className="tab-indicator" aria-hidden="true" />
         {(
           [
             { id: 'home', label: 'ホーム' },
@@ -186,11 +198,13 @@ export default function App() {
             { id: 'body', label: '体組成' },
           ] as { id: Tab; label: string }[]
         ).map((t) => (
-          <button
+          <m.button
             key={t.id}
             type="button"
             className={tab === t.id ? 'tab tab-active' : 'tab'}
             aria-pressed={tab === t.id}
+            whileTap={{ scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 600, damping: 30 }}
             onClick={() => {
               setRecording(false);
               setTab(t.id);
@@ -198,7 +212,7 @@ export default function App() {
           >
             <TabIcon tab={t.id} />
             <span>{t.label}</span>
-          </button>
+          </m.button>
         ))}
       </nav>
     </div>
@@ -439,9 +453,15 @@ function Home({
     <section aria-label="ホーム" className="home">
       <MuscleHeatmap sessions={sessions} />
       <WeeklyCalendar sessions={sessions} />
-      <button type="button" className="start-button" onClick={onStart}>
+      <m.button
+        type="button"
+        className="start-button"
+        whileTap={{ scale: 0.97 }}
+        transition={{ type: 'spring', stiffness: 600, damping: 30 }}
+        onClick={onStart}
+      >
         記録を開始
-      </button>
+      </m.button>
       <PreviousSession sessions={sessions} onOpenJournal={onOpenJournal} />
     </section>
   );
@@ -797,8 +817,16 @@ function Record({
         >
           {exercise}のメモ{memoOpen ? 'を閉じる' : 'を開く'}
         </button>
+        <AnimatePresence initial={false}>
         {memoOpen && (
-          <div className="memo-box">
+          <m.div
+            className="memo-box"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            style={{ overflow: 'hidden' }}
+          >
             {memo && memo.lines.length > 0 ? (
               <ul className="memo-lines">
                 {memo.lines.map((line, i) => (
@@ -823,8 +851,9 @@ function Record({
                 ＋ 追記する
               </button>
             </div>
-          </div>
+          </m.div>
         )}
+        </AnimatePresence>
 
         {entry && entry.sets.length > 0 ? (
             <ul className="set-list">
@@ -879,22 +908,37 @@ function Record({
         </div>
 
         <div className="action-row">
-          <button type="button" className="button-primary" onClick={() => addSet(false)}>
+          <m.button
+            type="button"
+            className="button-primary"
+            whileTap={{ scale: 0.97 }}
+            transition={{ type: 'spring', stiffness: 600, damping: 30 }}
+            onClick={() => addSet(false)}
+          >
             セットを記録
-          </button>
-          <button
+          </m.button>
+          <m.button
             type="button"
             className="button-ghost"
+            whileTap={{ scale: 0.97 }}
+            transition={{ type: 'spring', stiffness: 600, damping: 30 }}
             onClick={() => addSet(true)}
             disabled={!lastSet}
           >
             同条件でもう1セット
-          </button>
+          </m.button>
         </div>
         {feedback && (
-          <p className="feedback" role="status">
+          <m.p
+            key={`${feedback}-${lastAddedSetId ?? ''}`}
+            className="feedback"
+            role="status"
+            initial={{ opacity: 0, y: 4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+          >
             {feedback}
-          </p>
+          </m.p>
         )}
 
       </div>
