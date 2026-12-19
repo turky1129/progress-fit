@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { LazyMotion, domAnimation, m, useReducedMotion } from 'motion/react';
 import {
   bestRmSet,
   bestWeightSet,
@@ -493,6 +494,8 @@ function Record({ sessions, setSessions, memos, setMemos, onBack }: RecordProps)
   const [memoOpen, setMemoOpen] = useState(false);
   const [memoDraft, setMemoDraft] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [lastAddedSetId, setLastAddedSetId] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
 
   const entry = recording?.entries.find((e) => e.exerciseName === exercise);
   const lastSet = entry?.sets[entry.sets.length - 1];
@@ -506,6 +509,7 @@ function Record({ sessions, setSessions, memos, setMemos, onBack }: RecordProps)
     setWeight(last?.weightKg ?? fallback.weightKg);
     setReps(last?.reps ?? fallback.reps);
     setFeedback('');
+    setLastAddedSetId(null);
   };
 
   const addSet = (duplicate: boolean) => {
@@ -540,6 +544,7 @@ function Record({ sessions, setSessions, memos, setMemos, onBack }: RecordProps)
     );
     setWeight(source.weightKg);
     setReps(source.reps);
+    setLastAddedSetId(newSet.id);
     setFeedback(
       `${exercise} ${formatKg(source.weightKg)}kg × ${Math.round(source.reps)}回 を記録したよ`,
     );
@@ -656,19 +661,30 @@ function Record({ sessions, setSessions, memos, setMemos, onBack }: RecordProps)
         )}
 
         {entry && entry.sets.length > 0 ? (
-          <ul className="set-list">
-            {entry.sets.map((s, i) => (
-              <li key={s.id}>
-                <span className="set-index">{i + 1}</span>
-                <span className="set-main">
-                  {formatKg(s.weightKg)}kg × {s.reps}回
-                </span>
-                <span className="set-meta">
-                  {s.setType === 'ウォームアップ' ? 'ウォームアップ' : s.condition}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <LazyMotion features={domAnimation} strict>
+            <ul className="set-list">
+              {entry.sets.map((s, i) => (
+                <m.li
+                  key={s.id}
+                  initial={
+                    s.id === lastAddedSetId && !reduceMotion
+                      ? { opacity: 0, y: 10, scale: 0.98 }
+                      : false
+                  }
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }}
+                >
+                  <span className="set-index">{i + 1}</span>
+                  <span className="set-main">
+                    {formatKg(s.weightKg)}kg × {s.reps}回
+                  </span>
+                  <span className="set-meta">
+                    {s.setType === 'ウォームアップ' ? 'ウォームアップ' : s.condition}
+                  </span>
+                </m.li>
+              ))}
+            </ul>
+          </LazyMotion>
         ) : (
           <p className="muted">この種目はまだセットがないよ。下から1セット目を記録しよう。</p>
         )}
