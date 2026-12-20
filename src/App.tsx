@@ -820,6 +820,7 @@ function BodyComposition({
   const [goals, setGoals] = useState<BodyGoals>(loadBodyGoals);
   const [showList, setShowList] = useState(false);
   const [showGoals, setShowGoals] = useState(false);
+  const [showForm, setShowForm] = useState(false);
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -874,6 +875,7 @@ function BodyComposition({
     setFormError(null);
     setFormDone(null);
     setShowList(false);
+    setShowForm(true);
   };
 
   const cancelEdit = () => {
@@ -947,6 +949,7 @@ function BodyComposition({
         : `${formatDate(record.date)}の測定を記録したよ`,
     );
     setEditingDate(null);
+    setShowForm(false);
   };
 
   const saveGoals = () => {
@@ -1041,14 +1044,15 @@ function BodyComposition({
           type="button"
           className="button-primary body-record-cta"
           onClick={() => {
-            const el = document.getElementById('body-record-form');
-            el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            el?.querySelector<HTMLInputElement>('input[type="number"]')?.focus({ preventScroll: true });
+            cancelEdit();
+            setShowForm(true);
           }}
         >
           記録
         </button>
       </div>
+
+      {formDone && !showForm && <p className="body-form-done">{formDone}</p>}
 
       <div className="body-seg" role="group" aria-label="期間">
         {BODY_RANGE_OPTIONS.map((o) => (
@@ -1197,8 +1201,22 @@ function BodyComposition({
         </div>
       </div>
 
-      <div className="card" id="body-record-form">
-        <h2>{editingDate ? '測定を編集' : '測定を記録'}</h2>
+      {showForm && (
+        <div className="body-modal-bg" role="dialog" aria-modal="true" aria-label="測定を記録">
+          <div className="body-modal">
+            <div className="card-head">
+              <h2>{editingDate ? '測定を編集' : '測定を記録'}</h2>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  cancelEdit();
+                  setShowForm(false);
+                }}
+              >
+                閉じる
+              </button>
+            </div>
         <div className="body-form-grid">
           <label>
             測定日
@@ -1312,14 +1330,23 @@ function BodyComposition({
           {editingDate ? '更新する' : '記録する'}
         </button>
         {editingDate && (
-          <button type="button" className="button-ghost body-form-submit" onClick={cancelEdit}>
+          <button
+            type="button"
+            className="button-ghost body-form-submit"
+            onClick={() => {
+              cancelEdit();
+              setShowForm(false);
+            }}
+          >
             編集をやめる
           </button>
         )}
-        <p className="muted body-form-note">
-          プレビュー仕様：追加・編集分はこの画面の間だけ保持され、再読み込みで消えます。同じ測定日は上書きされます。
-        </p>
-      </div>
+            <p className="muted body-form-note">
+              プレビュー仕様：追加・編集分はこの画面の間だけ保持され、再読み込みで消えます。同じ測定日は上書きされます。
+            </p>
+          </div>
+        </div>
+      )}
 
       {showList && (
         <div className="body-modal-bg" role="dialog" aria-modal="true" aria-label="記録一覧">
