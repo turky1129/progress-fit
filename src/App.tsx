@@ -102,6 +102,7 @@ function formatDate(date: string): string {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('home');
+  const [journalFocusDate, setJournalFocusDate] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [theme, setTheme] = useState<Theme>(loadTheme);
   // 土台段階では状態はメモリ上のみ。永続化・保存先は未決定（MIGRATION_PLAN参照）。
@@ -176,10 +177,14 @@ export default function App() {
                   sessions={sessions}
                   onStart={() => setRecording(true)}
                   onOpenJournal={() => setTab('journal')}
+                  onSelectDay={(date) => {
+                    setJournalFocusDate(date);
+                    setTab('journal');
+                  }}
                 />
               )}
               {tab === 'journal' && (
-                <Journal sessions={sessions} memos={memos} onUpdateTime={updateSessionTime} />
+                <Journal sessions={sessions} memos={memos} onUpdateTime={updateSessionTime} focusDate={journalFocusDate} />
               )}
               {tab === 'body' && <BodyComposition />}
             </>
@@ -299,9 +304,6 @@ function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
   );
   return (
     <div className="card heatmap-card">
-      <p className="hero-label">
-        過去7日の部位（{formatDate(muscle.from)}〜{formatDate(muscle.to)}）
-      </p>
       <div className="heatmap-row">
         <div className="body-map">
           <MuscleMapFigure counts={muscle.counts} />
@@ -322,7 +324,6 @@ function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
                 }
               >
                 <span className="muscle-count-num">{muscle.counts[group]}</span>
-                <span className="muscle-count-unit">回</span>
               </strong>
             </li>
           ))}
@@ -332,32 +333,51 @@ function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
   );
 }
 
-function WeeklyCalendar({ sessions }: { sessions: Session[] }) {
+function WeeklyCalendar({
+  sessions,
+  onSelectDay,
+}: {
+  sessions: Session[];
+  onSelectDay: (date: string) => void;
+}) {
+  // ヒートマップと同じ「直近7日」の窓。右端が最新セッション日。
   const latest = sessions.reduce((max, s) => (s.date > max ? s.date : max), '');
   const base = new Date(`${latest}T00:00:00`);
-  const monday = new Date(base);
-  monday.setDate(base.getDate() - ((base.getDay() + 6) % 7));
   const trained = new Set(sessions.map((s) => s.date));
   const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
+    const d = new Date(base);
+    d.setDate(base.getDate() - (6 - i));
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
       d.getDate(),
     ).padStart(2, '0')}`;
-    return { label: ['月', '火', '水', '木', '金', '土', '日'][i], iso };
+    return { date: d.getDate(), iso };
   });
   return (
-    <div className="card week-card" aria-label="週間カレンダー">
+    <div className="card week-card" aria-label="直近7日">
       {days.map((day) => (
-        <div
+        <button
+          type="button"
           key={day.iso}
           className={day.iso === latest ? 'week-day week-day-today' : 'week-day'}
+          aria-label={`${formatDate(day.iso)}${trained.has(day.iso) ? '（トレーニングあり）' : ''}の日誌を開く`}
+          onClick={() => onSelectDay(day.iso)}
         >
-          <span>{day.label}</span>
-          <span className="week-dot">
-            {day.iso === latest ? '◎' : trained.has(day.iso) ? '●' : '○'}
+          <span className="week-date">{day.date}</span>
+          <span className="week-check" aria-hidden="true">
+            {trained.has(day.iso) && (
+              <svg viewBox="0 0 16 16" width="15" height="15">
+                <path
+                  d="M3 8.5 6.5 12 13 4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            )}
           </span>
-        </div>
+        </button>
       ))}
     </div>
   );
@@ -422,15 +442,17 @@ function Home({
   sessions,
   onStart,
   onOpenJournal,
+  onSelectDay,
 }: {
   sessions: Session[];
   onStart: () => void;
   onOpenJournal: () => void;
+  onSelectDay: (date: string) => void;
 }) {
   return (
     <section aria-label="ホーム" className="home">
       <MuscleHeatmap sessions={sessions} />
-      <WeeklyCalendar sessions={sessions} />
+      <WeeklyCalendar sessions={sessions} onSelectDay={onSelectDay} />
       <m.button
         type="button"
         className="start-button"
@@ -568,12 +590,29 @@ function Journal({
   sessions,
   memos,
   onUpdateTime,
+  focusDate,
 }: {
   sessions: Session[];
   memos: ExerciseMemo[];
   onUpdateTime: UpdateSessionTime;
+  focusDate: string | null;
 }) {
   const sorted = [...sessions].sort((a, b) => b.date.localeCompare(a.date));
+
+  useEffect(() => {
+    if (!focusDate) return;
+    // その日のセッション、なければ直近の過去セッションへ寄せる
+    const target =
+      sorted.find((s) => s.date === focusDate) ?? sorted.find((s) => s.date < focusDate);
+    if (!target) return;
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById(`session-${target.id}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusDate]);
 
   return (
     <section aria-label="トレーニング日誌">
@@ -581,7 +620,7 @@ function Journal({
 
       <h2 className="section-title">セッション</h2>
       {sorted.map((session) => (
-        <article key={session.id} className="card">
+        <article key={session.id} id={`session-${session.id}`} className="card">
           <div className="card-head">
             <h2>
               {formatDate(session.date)} {session.label}
