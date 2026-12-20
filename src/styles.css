@@ -963,3 +963,53 @@ input:focus-visible {
   height: auto;
   display: block;
 }
+
+/* --- 回数リストの整列（apple-design タイポグラフィ準拠） ---
+   数字と単位を固定幅の列に分け、桁が変わっても「回」の位置と
+   ベースラインが揃うようにする。階層はウェイトとサイズで作る。 */
+.muscle-counts {
+  width: 122px;
+  font-size: 15px;
+}
+
+.muscle-counts li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--hairline) 55%, transparent);
+}
+
+.muscle-counts li:last-child {
+  border-bottom: 0;
+}
+
+.muscle-count-label {
+  letter-spacing: 0.06em;
+}
+
+.muscle-count-value {
+  display: grid;
+  grid-template-columns: 1.6ch 1.1em;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.muscle-count-num {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: right;
+  letter-spacing: -0.01em;
+}
+
+.muscle-count-unit {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  opacity: 0.85;
+}
+
+body {
+  font-optical-sizing: auto;
+}

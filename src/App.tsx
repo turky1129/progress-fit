@@ -312,15 +312,17 @@ function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
               key={group}
               className={muscle.counts[group] > 0 ? '' : 'muscle-count-zero'}
             >
-              <span>{group}</span>
+              <span className="muscle-count-label">{group}</span>
               <strong
+                className="muscle-count-value"
                 style={
                   muscle.counts[group] > 0
                     ? { color: heatColor(muscle.counts[group]) }
                     : undefined
                 }
               >
-                {muscle.counts[group]}回
+                <span className="muscle-count-num">{muscle.counts[group]}</span>
+                <span className="muscle-count-unit">回</span>
               </strong>
             </li>
           ))}
