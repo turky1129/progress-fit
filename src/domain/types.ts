@@ -20,9 +20,33 @@ export interface SetRecord {
   setType: SetType;
 }
 
+/**
+ * マシン設定の1項目。
+ * 高さ・シート・ピン・幅など、マシンごとに必要な項目が違うため、
+ * 固定欄ではなく「項目名＋値」で持つ。値は「G」「下から四つめ」のような
+ * 文字もあり得るので文字列にする。
+ */
+export interface ExerciseSetupField {
+  id: string;
+  label: string;
+  value: string;
+}
+
+/**
+ * 種目ごとの既定設定。使う種目から少しずつ覚える。
+ * restSeconds はその種目の休憩タイマーの既定秒数。
+ */
+export interface ExerciseSetup {
+  exerciseName: string;
+  fields: ExerciseSetupField[];
+  restSeconds?: number;
+}
+
 export interface ExerciseEntry {
   exerciseName: string;
   sets: SetRecord[];
+  /** その日に使ったマシン設定の写し。後から既定設定を変えても過去の条件を追える */
+  setup?: ExerciseSetupField[];
 }
 
 export interface CardioRecord {

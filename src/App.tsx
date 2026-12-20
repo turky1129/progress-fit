@@ -19,6 +19,8 @@ import type {
   BodyGoals,
   BodyRecord,
   ExerciseMemo,
+  ExerciseSetup,
+  ExerciseSetupField,
   MuscleGroup,
   Session,
   SessionKind,
@@ -36,12 +38,42 @@ import {
   dummyBodyRecords,
   dummyMemos,
   dummySessions,
+  dummySetups,
 } from './data/dummy';
 
 type Tab = 'home' | 'journal' | 'body';
 type Theme = 'forest' | 'light' | 'cyan';
 
 const CONDITIONS: SetCondition[] = ['通常', '補助あり', 'その他', '条件不明'];
+
+/** マシン設定の項目プリセット。自由項目も追加できる */
+const SETUP_PRESETS = [
+  '高さ',
+  'シート',
+  '背もたれ',
+  'ピン',
+  '幅',
+  '角度',
+  'グリップ',
+  'アタッチメント',
+  'セーフティ',
+  'レール',
+];
+
+const REST_PRESETS = [60, 90, 120, 180];
+const DEFAULT_REST_SECONDS = 90;
+
+function formatTimer(totalSeconds: number): string {
+  const sign = totalSeconds < 0 ? '+' : '';
+  const abs = Math.abs(totalSeconds);
+  const minutes = Math.floor(abs / 60);
+  const seconds = abs % 60;
+  return `${sign}${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+function setupSummary(fields: ExerciseSetupField[]): string {
+  return fields.map((field) => `${field.label}${field.value}`).join('・');
+}
 
 function loadTheme(): Theme {
   try {
@@ -106,6 +138,7 @@ export default function App() {
   // 土台段階では状態はメモリ上のみ。永続化・保存先は未決定（MIGRATION_PLAN参照）。
   const [sessions, setSessions] = useState<Session[]>(dummySessions);
   const [memos, setMemos] = useState<ExerciseMemo[]>(dummyMemos);
+  const [setups, setSetups] = useState<ExerciseSetup[]>(dummySetups);
   const [bodyRecords, setBodyRecords] = useState<BodyRecord[]>(dummyBodyRecords);
 
 
@@ -139,6 +172,8 @@ export default function App() {
               setSessions={setSessions}
               memos={memos}
               setMemos={setMemos}
+              setups={setups}
+              setSetups={setSetups}
               onUpdateTime={updateSessionTime}
               onBack={() => setRecording(false)}
             />
@@ -1940,6 +1975,9 @@ function Journal({
                     <span className="entry-max-unit">kg</span>
                   </span>
                 </div>
+                {entry.setup && entry.setup.length > 0 && (
+                  <p className="entry-setup">{setupSummary(entry.setup)}</p>
+                )}
                 <div className="set-pills">
                   {entry.sets.map((s) => (
                     <span
@@ -1974,6 +2012,8 @@ interface RecordProps {
   setSessions: React.Dispatch<React.SetStateAction<Session[]>>;
   memos: ExerciseMemo[];
   setMemos: React.Dispatch<React.SetStateAction<ExerciseMemo[]>>;
+  setups: ExerciseSetup[];
+  setSetups: React.Dispatch<React.SetStateAction<ExerciseSetup[]>>;
   onUpdateTime: UpdateSessionTime;
   onBack: () => void;
 }
@@ -1983,6 +2023,8 @@ function Record({
   setSessions,
   memos,
   setMemos,
+  setups,
+  setSetups,
   onUpdateTime,
   onBack,
 }: RecordProps) {
@@ -1993,6 +2035,19 @@ function Record({
   const [condition, setCondition] = useState<SetCondition>('通常');
   const [memoOpen, setMemoOpen] = useState(false);
   const [memoDraft, setMemoDraft] = useState('');
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupDraft, setSetupDraft] = useState<ExerciseSetupField[]>([]);
+  const [restDuration, setRestDuration] = useState(
+    () =>
+      setups.find((s) => s.exerciseName === 'ベンチプレス')?.restSeconds ??
+      DEFAULT_REST_SECONDS,
+  );
+  const [timerExercise, setTimerExercise] = useState('');
+  const [timerEndsAt, setTimerEndsAt] = useState<number | null>(null);
+  const [timerPausedRemaining, setTimerPausedRemaining] = useState<number | null>(null);
+  const [timerAutoStart, setTimerAutoStart] = useState(true);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const timerNotifiedRef = useRef(false);
   const [feedback, setFeedback] = useState('');
   const [lastAddedSetId, setLastAddedSetId] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
@@ -2000,6 +2055,36 @@ function Record({
   const entry = recording?.entries.find((e) => e.exerciseName === exercise);
   const lastSet = entry?.sets[entry.sets.length - 1];
   const memo = memos.find((m) => m.exerciseName === exercise);
+  const setup = setups.find((s) => s.exerciseName === exercise);
+  const setupFields = setup?.fields ?? [];
+
+  const timerRunning = timerEndsAt !== null;
+  const timerPaused = timerPausedRemaining !== null;
+  const timerRemaining = timerPaused
+    ? timerPausedRemaining
+    : timerRunning
+      ? Math.ceil((timerEndsAt - nowMs) / 1000)
+      : restDuration;
+  const timerProgress =
+    timerRunning || timerPaused
+      ? Math.min(1, Math.max(0, timerRemaining / restDuration))
+      : 1;
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [timerRunning]);
+
+  useEffect(() => {
+    if (!timerRunning || timerRemaining > 0 || timerNotifiedRef.current) return;
+    timerNotifiedRef.current = true;
+    try {
+      navigator.vibrate?.(200);
+    } catch {
+      // 振動できない環境では表示だけで知らせる
+    }
+  }, [timerRemaining, timerRunning]);
 
   const selectExercise = (name: string) => {
     setExercise(name);
@@ -2008,8 +2093,151 @@ function Record({
     const fallback = DEFAULT_SET[name] ?? { weightKg: 20, reps: 10 };
     setWeight(last?.weightKg ?? fallback.weightKg);
     setReps(last?.reps ?? fallback.reps);
+    setSetupOpen(false);
+    setSetupDraft([]);
+    if (!timerRunning && !timerPaused) {
+      setRestDuration(
+        setups.find((s) => s.exerciseName === name)?.restSeconds ?? DEFAULT_REST_SECONDS,
+      );
+      setTimerExercise('');
+    }
     setFeedback('');
     setLastAddedSetId(null);
+  };
+
+  const rememberRestSeconds = (seconds: number, exerciseName = exercise) => {
+    setSetups((prev) => {
+      const has = prev.some((s) => s.exerciseName === exerciseName);
+      return has
+        ? prev.map((s) =>
+            s.exerciseName === exerciseName ? { ...s, restSeconds: seconds } : s,
+          )
+        : [...prev, { exerciseName, fields: [], restSeconds: seconds }];
+    });
+  };
+
+  const startRestTimer = (seconds = restDuration, exerciseName = exercise) => {
+    const now = Date.now();
+    setRestDuration(seconds);
+    setTimerExercise(exerciseName);
+    setTimerEndsAt(now + seconds * 1000);
+    setTimerPausedRemaining(null);
+    setNowMs(now);
+    timerNotifiedRef.current = false;
+  };
+
+  const chooseRestPreset = (seconds: number) => {
+    const targetExercise = timerExercise || exercise;
+    rememberRestSeconds(seconds, targetExercise);
+    if (timerPaused) {
+      setRestDuration(seconds);
+      setTimerPausedRemaining(seconds);
+      timerNotifiedRef.current = false;
+    } else if (timerRunning) {
+      startRestTimer(seconds, targetExercise);
+    } else {
+      setRestDuration(seconds);
+      setTimerExercise('');
+    }
+  };
+
+  const addRestTime = () => {
+    if (timerRunning) {
+      setTimerEndsAt((prev) => (prev === null ? prev : prev + 30_000));
+      setRestDuration((prev) => prev + 30);
+      timerNotifiedRef.current = false;
+    } else if (timerPaused) {
+      setTimerPausedRemaining((prev) => (prev === null ? prev : prev + 30));
+      setRestDuration((prev) => prev + 30);
+    } else {
+      const next = Math.min(600, restDuration + 30);
+      setRestDuration(next);
+      rememberRestSeconds(next);
+    }
+  };
+
+  const toggleTimerPause = () => {
+    if (timerRunning && timerEndsAt !== null) {
+      setTimerPausedRemaining(Math.ceil((timerEndsAt - Date.now()) / 1000));
+      setTimerEndsAt(null);
+    } else if (timerPaused && timerPausedRemaining !== null) {
+      const now = Date.now();
+      setTimerEndsAt(now + timerPausedRemaining * 1000);
+      setTimerPausedRemaining(null);
+      setNowMs(now);
+      timerNotifiedRef.current = timerPausedRemaining <= 0;
+    }
+  };
+
+  const resetTimer = () => {
+    setTimerEndsAt(null);
+    setTimerPausedRemaining(null);
+    setTimerExercise('');
+    setRestDuration(setup?.restSeconds ?? DEFAULT_REST_SECONDS);
+    timerNotifiedRef.current = false;
+  };
+
+  const openSetupEditor = () => {
+    setSetupDraft(setupFields.map((field) => ({ ...field })));
+    setSetupOpen(true);
+  };
+
+  const addSetupDraftField = (label = '') => {
+    setSetupDraft((prev) => [
+      ...prev,
+      {
+        id: `setup-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        label,
+        value: '',
+      },
+    ]);
+  };
+
+  const updateSetupDraftField = (
+    id: string,
+    key: 'label' | 'value',
+    value: string,
+  ) => {
+    setSetupDraft((prev) =>
+      prev.map((field) => (field.id === id ? { ...field, [key]: value } : field)),
+    );
+  };
+
+  const saveSetup = () => {
+    const fields = setupDraft
+      .map((field) => ({
+        ...field,
+        label: field.label.trim(),
+        value: field.value.trim(),
+      }))
+      .filter((field) => field.label && field.value);
+    setSetups((prev) => {
+      const has = prev.some((s) => s.exerciseName === exercise);
+      return has
+        ? prev.map((s) => (s.exerciseName === exercise ? { ...s, fields } : s))
+        : [
+            ...prev,
+            { exerciseName: exercise, fields, restSeconds: restDuration },
+          ];
+    });
+    setSessions((prev) =>
+      prev.map((session) =>
+        session.id === RECORDING_SESSION_ID
+          ? {
+              ...session,
+              entries: session.entries.map((e) =>
+                e.exerciseName === exercise ? { ...e, setup: fields } : e,
+              ),
+            }
+          : session,
+      ),
+    );
+    setSetupOpen(false);
+    setFeedback(
+      fields.length > 0
+        ? `${exercise}の設定を覚えたよ`
+        : `${exercise}の設定を空にしたよ`,
+    );
   };
 
   const addSet = (duplicate: boolean) => {
@@ -2036,9 +2264,14 @@ function Record({
           ...session,
           entries: hasEntry
             ? session.entries.map((e) =>
-                e.exerciseName === exercise ? { ...e, sets: [...e.sets, newSet] } : e,
+                e.exerciseName === exercise
+                  ? { ...e, sets: [...e.sets, newSet], setup: setupFields }
+                  : e,
               )
-            : [...session.entries, { exerciseName: exercise, sets: [newSet] }],
+            : [
+                ...session.entries,
+                { exerciseName: exercise, sets: [newSet], setup: setupFields },
+              ],
         };
       }),
     );
@@ -2048,6 +2281,9 @@ function Record({
     setFeedback(
       `${exercise} ${formatKg(source.weightKg)}kg × ${Math.round(source.reps)}回 を記録したよ`,
     );
+    if (timerAutoStart) {
+      startRestTimer(setup?.restSeconds ?? restDuration, exercise);
+    }
   };
 
   const appendMemo = () => {
@@ -2066,11 +2302,12 @@ function Record({
 
   const exportJson = () => {
     const payload = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: new Date().toISOString(),
       note: 'ダミーデータ（開発用）。実データではない。',
       sessions,
       memos,
+      setups,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -2125,6 +2362,105 @@ function Record({
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          className={setupFields.length > 0 ? 'setup-strip' : 'setup-strip setup-strip-empty'}
+          aria-expanded={setupOpen}
+          onClick={() => (setupOpen ? setSetupOpen(false) : openSetupEditor())}
+        >
+          <span className="setup-strip-label">マシン設定</span>
+          <span className="setup-strip-value">
+            {setupFields.length > 0 ? setupSummary(setupFields) : '＋ 設定を記録'}
+          </span>
+          <span className="setup-strip-action">{setupOpen ? '閉じる' : '編集'}</span>
+        </button>
+        <AnimatePresence initial={false}>
+          {setupOpen && (
+            <m.div
+              className="setup-editor"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              style={{ overflow: 'hidden' }}
+            >
+              <p className="muted setup-editor-note">
+                高さ・シート・ピンなど、このジムでの合わせ方を種目ごとに覚えるよ。
+              </p>
+              {setupDraft.length === 0 && (
+                <p className="muted">下の項目から選ぶか、自由項目を追加してね。</p>
+              )}
+              <div className="setup-field-list">
+                {setupDraft.map((field) => (
+                  <div className="setup-field-row" key={field.id}>
+                    <input
+                      type="text"
+                      value={field.label}
+                      placeholder="項目名"
+                      aria-label="設定項目名"
+                      onChange={(e) =>
+                        updateSetupDraftField(field.id, 'label', e.target.value)
+                      }
+                    />
+                    <input
+                      type="text"
+                      value={field.value}
+                      placeholder="値"
+                      aria-label={`${field.label || '設定'}の値`}
+                      onChange={(e) =>
+                        updateSetupDraftField(field.id, 'value', e.target.value)
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="setup-field-delete"
+                      aria-label={`${field.label || '設定項目'}を削除`}
+                      onClick={() =>
+                        setSetupDraft((prev) => prev.filter((f) => f.id !== field.id))
+                      }
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="chip-row setup-presets" role="group" aria-label="設定項目を追加">
+                {SETUP_PRESETS.filter(
+                  (label) => !setupDraft.some((field) => field.label === label),
+                ).map((label) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="chip"
+                    onClick={() => addSetupDraftField(label)}
+                  >
+                    ＋ {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => addSetupDraftField()}
+                >
+                  ＋ 自由項目
+                </button>
+              </div>
+              <div className="setup-editor-actions">
+                <button
+                  type="button"
+                  className="button-ghost"
+                  onClick={() => setSetupOpen(false)}
+                >
+                  キャンセル
+                </button>
+                <button type="button" className="button-primary" onClick={saveSetup}>
+                  設定を覚える
+                </button>
+              </div>
+            </m.div>
+          )}
+        </AnimatePresence>
 
         <button
           type="button"
@@ -2257,6 +2593,79 @@ function Record({
             {feedback}
           </m.p>
         )}
+
+        <div
+          className={
+            (timerRunning || timerPaused) && timerRemaining <= 0
+              ? 'rest-timer rest-timer-done'
+              : 'rest-timer'
+          }
+          role="timer"
+          aria-label={`休憩タイマー ${formatTimer(timerRemaining)}`}
+        >
+          <div className="rest-timer-head">
+            <div className="rest-timer-labels">
+              <span className="rest-timer-title">
+                休憩タイマー{timerExercise ? `・${timerExercise}` : ''}
+              </span>
+              <span className="rest-timer-status">
+                {timerPaused
+                  ? '一時停止中'
+                  : timerRunning
+                    ? timerRemaining <= 0
+                      ? '休憩おわり'
+                      : '休憩中'
+                    : '次のセットまで'}
+              </span>
+            </div>
+            <strong className="rest-timer-time">{formatTimer(timerRemaining)}</strong>
+            <div className="rest-timer-main-actions">
+              {timerRunning || timerPaused ? (
+                <button type="button" onClick={toggleTimerPause}>
+                  {timerPaused ? '再開' : '一時停止'}
+                </button>
+              ) : (
+                <button type="button" onClick={() => startRestTimer()}>
+                  開始
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={resetTimer}
+                disabled={!timerRunning && !timerPaused}
+              >
+                リセット
+              </button>
+            </div>
+          </div>
+          <div className="rest-timer-progress" aria-hidden="true">
+            <span style={{ width: `${timerProgress * 100}%` }} />
+          </div>
+          <div className="rest-timer-controls" role="group" aria-label="休憩時間">
+            {REST_PRESETS.map((seconds) => (
+              <button
+                key={seconds}
+                type="button"
+                className={restDuration === seconds ? 'timer-chip timer-chip-active' : 'timer-chip'}
+                aria-pressed={restDuration === seconds}
+                onClick={() => chooseRestPreset(seconds)}
+              >
+                {seconds}秒
+              </button>
+            ))}
+            <button type="button" className="timer-chip" onClick={addRestTime}>
+              ＋30秒
+            </button>
+            <button
+              type="button"
+              className={timerAutoStart ? 'timer-chip timer-chip-active' : 'timer-chip'}
+              aria-pressed={timerAutoStart}
+              onClick={() => setTimerAutoStart((prev) => !prev)}
+            >
+              自動開始 {timerAutoStart ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </div>
 
       </div>
 

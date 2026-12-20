@@ -2,6 +2,7 @@ import type {
   BodyGoals,
   BodyRecord,
   ExerciseMemo,
+  ExerciseSetup,
   MuscleGroup,
   Session,
   SetCondition,
@@ -155,6 +156,37 @@ export const dummyMemos: ExerciseMemo[] = [
   {
     exerciseName: 'ショルダープレス',
     lines: ['肘を少し前に（ダミーメモ）'],
+  },
+];
+
+/**
+ * 種目ごとのマシン設定（ダミー）。
+ * 設定がない種目（スクワット／デッドリフト）も混ぜて、空の状態も見られるようにする。
+ */
+export const dummySetups: ExerciseSetup[] = [
+  {
+    exerciseName: 'ベンチプレス',
+    restSeconds: 180,
+    fields: [
+      { id: 'dummy-setup-bench-safety', label: 'セーフティ', value: '3' },
+      { id: 'dummy-setup-bench-rail', label: 'レール', value: '9' },
+    ],
+  },
+  {
+    exerciseName: 'ラットプルダウン',
+    restSeconds: 90,
+    fields: [
+      { id: 'dummy-setup-lat-height', label: '高さ', value: '12' },
+      { id: 'dummy-setup-lat-attachment', label: 'アタッチメント', value: 'ワイドバー' },
+    ],
+  },
+  {
+    exerciseName: 'ショルダープレス',
+    restSeconds: 90,
+    fields: [
+      { id: 'dummy-setup-shoulder-seat', label: 'シート', value: '4' },
+      { id: 'dummy-setup-shoulder-back', label: '背もたれ', value: '2' },
+    ],
   },
 ];
 
