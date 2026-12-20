@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AnimatePresence,
   LazyMotion,
@@ -29,7 +29,6 @@ import { MUSCLE_REGIONS } from './data/muscleMapPaths';
 import { MUSCLE_MAP_BASE } from './data/muscleMapBase';
 import {
   DEFAULT_SET,
-  DUMMY_HEIGHT_CM,
   EXERCISE_MUSCLE_GROUPS,
   EXERCISE_NAMES,
   RECORDING_SESSION_ID,
@@ -432,48 +431,92 @@ function PreviousSession({
   );
 }
 
-type BodyMetric = 'weightKg' | 'bodyFatPct' | 'skeletalMuscleKg';
+type BodyMetricId =
+  | 'weightKg'
+  | 'bodyFatPct'
+  | 'bodyFatKg'
+  | 'skeletalMuscleKg'
+  | 'muscleKg'
+  | 'bmi'
+  | 'visceralFatLevel'
+  | 'fitnessScore';
 
-const BODY_METRICS: {
-  id: BodyMetric;
+interface BodyMetricDef {
+  id: BodyMetricId;
   label: string;
   unit: string;
-  goalKey: keyof BodyGoals;
-}[] = [
+  /** 目標ラインを持つ主指標のみ */
+  goalKey?: 'weightKg' | 'bodyFatPct' | 'bodyFatKg' | 'skeletalMuscleKg';
+}
+
+/** 旧アプリの METRICS / MAIN_METRICS に対応 */
+const BODY_MAIN_METRICS: BodyMetricDef[] = [
   { id: 'weightKg', label: '体重', unit: 'kg', goalKey: 'weightKg' },
   { id: 'bodyFatPct', label: '体脂肪率', unit: '%', goalKey: 'bodyFatPct' },
+  { id: 'bodyFatKg', label: '体脂肪量', unit: 'kg', goalKey: 'bodyFatKg' },
   { id: 'skeletalMuscleKg', label: '骨格筋量', unit: 'kg', goalKey: 'skeletalMuscleKg' },
 ];
 
-function bmiOf(record: BodyRecord): number {
-  return record.bmi ?? record.weightKg / (DUMMY_HEIGHT_CM / 100) ** 2;
+const BODY_MORE_METRICS: BodyMetricDef[] = [
+  { id: 'muscleKg', label: '筋肉量', unit: 'kg' },
+  { id: 'bmi', label: 'BMI', unit: '' },
+  { id: 'visceralFatLevel', label: '内臓脂肪', unit: 'lv' },
+  { id: 'fitnessScore', label: 'フィットネススコア', unit: '' },
+];
+
+const BODY_ALL_METRICS = [...BODY_MAIN_METRICS, ...BODY_MORE_METRICS];
+
+function bmiOf(record: BodyRecord, heightCm: number): number {
+  return record.bmi ?? record.weightKg / (heightCm / 100) ** 2;
+}
+
+function bodyMetricValue(
+  record: BodyRecord,
+  metric: BodyMetricDef,
+  heightCm: number,
+): number | undefined {
+  if (metric.id === 'bmi') return bmiOf(record, heightCm);
+  return record[metric.id];
 }
 
 function formatBodyValue(value: number): string {
   return value.toFixed(1);
 }
 
+/** 旧アプリ setDelta 相当：小数1桁・符号付き */
+function formatDelta(delta: number): string {
+  const r = Math.round(delta * 10) / 10;
+  return `${r > 0 ? '+' : ''}${r.toFixed(1)}`;
+}
+
 function BodyTrend({
   records,
   metric,
+  goal,
+  heightCm,
 }: {
   records: BodyRecord[];
-  metric: (typeof BODY_METRICS)[number];
+  metric: BodyMetricDef;
+  goal?: number;
+  heightCm: number;
 }) {
   const width = 340;
   const height = 176;
   const padX = 34;
   const padTop = 22;
   const padBottom = 26;
-  const goal = dummyBodyGoals[metric.goalKey];
-  const values = records.map((r) => r[metric.id]);
-  const min = Math.min(...values, goal);
-  const max = Math.max(...values, goal);
+  const points = records
+    .map((r) => ({ date: r.date, value: bodyMetricValue(r, metric, heightCm) }))
+    .filter((p): p is { date: string; value: number } => p.value !== undefined);
+  if (!points.length) return <p className="muted">この指標の記録がまだないよ。</p>;
+  const values = points.map((p) => p.value);
+  const min = Math.min(...values, ...(goal !== undefined ? [goal] : []));
+  const max = Math.max(...values, ...(goal !== undefined ? [goal] : []));
   const span = Math.max(max - min, 1);
   const lo = min - span * 0.18;
   const hi = max + span * 0.18;
-  const firstTime = new Date(`${records[0].date}T00:00:00`).getTime();
-  const lastTime = new Date(`${records[records.length - 1].date}T00:00:00`).getTime();
+  const firstTime = new Date(`${points[0].date}T00:00:00`).getTime();
+  const lastTime = new Date(`${points[points.length - 1].date}T00:00:00`).getTime();
   const x = (date: string) =>
     lastTime === firstTime
       ? width / 2
@@ -482,31 +525,35 @@ function BodyTrend({
           (width - padX * 2);
   const y = (v: number) =>
     padTop + (1 - (v - lo) / (hi - lo)) * (height - padTop - padBottom);
-  const line = records.map((r) => `${x(r.date)},${y(r[metric.id])}`).join(' ');
+  const line = points.map((p) => `${x(p.date)},${y(p.value)}`).join(' ');
   const area = `${padX},${height - padBottom} ${line} ${width - padX},${height - padBottom}`;
-  const latest = records[records.length - 1];
+  const latest = points[points.length - 1];
   return (
     <svg
       className="trend-svg"
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label={`${metric.label}の推移。最新${formatBodyValue(latest[metric.id])}${metric.unit}、目標${goal}${metric.unit}`}
+      aria-label={`${metric.label}の推移。最新${formatBodyValue(latest.value)}${metric.unit}${goal !== undefined ? `、目標${goal}${metric.unit}` : ''}`}
     >
       <polygon points={area} fill="var(--accent)" opacity="0.12" />
-      <line
-        x1={padX}
-        x2={width - padX}
-        y1={y(goal)}
-        y2={y(goal)}
-        stroke="var(--accent)"
-        strokeWidth="1.5"
-        strokeDasharray="5 4"
-        opacity="0.75"
-      />
-      <text x={width - padX} y={y(goal) - 6} textAnchor="end" className="trend-svg-label">
-        目標 {goal}
-        {metric.unit}
-      </text>
+      {goal !== undefined && (
+        <>
+          <line
+            x1={padX}
+            x2={width - padX}
+            y1={y(goal)}
+            y2={y(goal)}
+            stroke="var(--accent)"
+            strokeWidth="1.5"
+            strokeDasharray="5 4"
+            opacity="0.75"
+          />
+          <text x={width - padX} y={y(goal) - 6} textAnchor="end" className="trend-svg-label">
+            目標 {goal}
+            {metric.unit}
+          </text>
+        </>
+      )}
       <polyline
         points={line}
         fill="none"
@@ -517,23 +564,18 @@ function BodyTrend({
       />
       <circle
         cx={x(latest.date)}
-        cy={y(latest[metric.id])}
+        cy={y(latest.value)}
         r="5"
         fill="var(--accent)"
         stroke="var(--surface-1)"
         strokeWidth="2"
       />
-      <text
-        x={x(latest.date)}
-        y={y(latest[metric.id]) - 12}
-        textAnchor="end"
-        className="trend-svg-value"
-      >
-        {formatBodyValue(latest[metric.id])}
+      <text x={x(latest.date)} y={y(latest.value) - 12} textAnchor="end" className="trend-svg-value">
+        {formatBodyValue(latest.value)}
         {metric.unit}
       </text>
       <text x={padX} y={height - 6} textAnchor="middle" className="trend-svg-label">
-        {formatDate(records[0].date).replace(/（.）/, '')}
+        {formatDate(points[0].date).replace(/（.）/, '')}
       </text>
       <text x={width - padX} y={height - 6} textAnchor="middle" className="trend-svg-label">
         {formatDate(latest.date).replace(/（.）/, '')}
@@ -548,45 +590,34 @@ function BodyTrend({
   );
 }
 
-function BodyMap({ records }: { records: BodyRecord[] }) {
+function BodyMap({ records, heightCm }: { records: BodyRecord[]; heightCm: number }) {
   const width = 340;
   const height = 230;
   const padLeft = 36;
   const padRight = 16;
   const padTop = 16;
   const padBottom = 32;
-  // 軸範囲は固定（現在地の移動が読み取れるよう、データで伸縮させない）
-  const bmiMin = 17;
-  const bmiMax = 30;
-  const fatMin = 8;
-  const fatMax = 32;
+  // 旧アプリと同じ固定軸（BMI 15–35 × 体脂肪率 5–40%）
+  const bmiMin = 15;
+  const bmiMax = 35;
+  const fatMin = 5;
+  const fatMax = 40;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   const x = (bmi: number) =>
-    padLeft + ((bmi - bmiMin) / (bmiMax - bmiMin)) * (width - padLeft - padRight);
+    padLeft + ((clamp(bmi, bmiMin, bmiMax) - bmiMin) / (bmiMax - bmiMin)) * (width - padLeft - padRight);
   const y = (fat: number) =>
-    padTop + (1 - (fat - fatMin) / (fatMax - fatMin)) * (height - padTop - padBottom);
+    padTop + (1 - (clamp(fat, fatMin, fatMax) - fatMin) / (fatMax - fatMin)) * (height - padTop - padBottom);
+  const first = records[0];
   const latest = records[records.length - 1];
-  const trajectory = records.map((r) => `${x(bmiOf(r))},${y(r.bodyFatPct)}`).join(' ');
+  const trajectory = records.map((r) => `${x(bmiOf(r, heightCm))},${y(r.bodyFatPct)}`).join(' ');
   return (
     <svg
       className="trend-svg"
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label={`BodyMap。現在BMI${bmiOf(latest).toFixed(1)}、体脂肪率${formatBodyValue(latest.bodyFatPct)}%`}
+      aria-label={`BodyMap。最新BMI${bmiOf(latest, heightCm).toFixed(1)}、体脂肪率${formatBodyValue(latest.bodyFatPct)}%`}
     >
-      {/* 標準範囲（BMI 18.5〜25 × 体脂肪率 10〜20%） */}
-      <rect
-        x={x(18.5)}
-        y={y(20)}
-        width={x(25) - x(18.5)}
-        height={y(10) - y(20)}
-        fill="var(--accent)"
-        opacity="0.1"
-        rx="6"
-      />
-      <text x={x(18.5) + 6} y={y(20) + 16} className="trend-svg-label">
-        標準
-      </text>
-      {[18.5, 22, 25].map((bmi) => (
+      {[15, 20, 25, 30, 35].map((bmi) => (
         <g key={bmi}>
           <line
             x1={x(bmi)}
@@ -601,7 +632,7 @@ function BodyMap({ records }: { records: BodyRecord[] }) {
           </text>
         </g>
       ))}
-      {[10, 20, 30].map((fat) => (
+      {[10, 20, 30, 40].map((fat) => (
         <g key={fat}>
           <line
             x1={padLeft}
@@ -625,18 +656,36 @@ function BodyMap({ records }: { records: BodyRecord[] }) {
         strokeLinejoin="round"
         opacity="0.65"
       />
-      {records.slice(0, -1).map((r) => (
+      {records.slice(1, -1).map((r) => (
         <circle
           key={r.date}
-          cx={x(bmiOf(r))}
+          cx={x(bmiOf(r, heightCm))}
           cy={y(r.bodyFatPct)}
           r="3"
           fill="var(--ink-muted)"
           opacity="0.55"
         />
       ))}
+      {/* 開始点（控えめ） */}
       <circle
-        cx={x(bmiOf(latest))}
+        cx={x(bmiOf(first, heightCm))}
+        cy={y(first.bodyFatPct)}
+        r="4.5"
+        fill="var(--surface-1)"
+        stroke="var(--ink-muted)"
+        strokeWidth="2"
+      />
+      <text
+        x={x(bmiOf(first, heightCm))}
+        y={y(first.bodyFatPct) - 10}
+        textAnchor="middle"
+        className="trend-svg-label"
+      >
+        開始
+      </text>
+      {/* 最新点（大きく金色） */}
+      <circle
+        cx={x(bmiOf(latest, heightCm))}
         cy={y(latest.bodyFatPct)}
         r="9"
         fill="none"
@@ -644,14 +693,14 @@ function BodyMap({ records }: { records: BodyRecord[] }) {
         strokeWidth="2"
         opacity="0.55"
       />
-      <circle cx={x(bmiOf(latest))} cy={y(latest.bodyFatPct)} r="5.5" fill="var(--accent)" />
+      <circle cx={x(bmiOf(latest, heightCm))} cy={y(latest.bodyFatPct)} r="5.5" fill="var(--accent)" />
       <text
-        x={x(bmiOf(latest))}
+        x={x(bmiOf(latest, heightCm))}
         y={y(latest.bodyFatPct) - 16}
         textAnchor="middle"
         className="trend-svg-value"
       >
-        現在
+        最新
       </text>
       <text x={width - padRight} y={height - 4} textAnchor="end" className="trend-svg-label">
         BMI →
@@ -663,8 +712,18 @@ function BodyMap({ records }: { records: BodyRecord[] }) {
   );
 }
 
-const BODY_CSV_HEADER =
-  'date,weightKg,bodyFatPct,bodyFatKg,skeletalMuscleKg,muscleKg,visceralFatLevel,fitnessScore,bmi';
+/** 旧アプリのCSV形式（列順・列名とも旧仕様通り） */
+const BODY_CSV_HEADER = [
+  'date',
+  'weight_kg',
+  'bodyfat_pct',
+  'bmi',
+  'fitness_score',
+  'fatmass_kg',
+  'muscle_kg',
+  'skeletal_muscle_kg',
+  'visceral_fat_level',
+] as const;
 
 function downloadBodyCsv(records: BodyRecord[]) {
   const rows = records.map((r) =>
@@ -672,22 +731,108 @@ function downloadBodyCsv(records: BodyRecord[]) {
       r.date,
       r.weightKg,
       r.bodyFatPct,
-      r.bodyFatKg,
-      r.skeletalMuscleKg,
-      r.muscleKg ?? '',
-      r.visceralFatLevel ?? '',
-      r.fitnessScore ?? '',
       r.bmi ?? '',
+      r.fitnessScore ?? '',
+      r.bodyFatKg,
+      r.muscleKg ?? '',
+      r.skeletalMuscleKg,
+      r.visceralFatLevel ?? '',
     ].join(','),
   );
-  const csv = `﻿${BODY_CSV_HEADER}\n${rows.join('\n')}\n`;
+  const csv = `${BODY_CSV_HEADER.join(',')}\n${rows.join('\n')}\n`;
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'progress-fit-body.csv';
+  a.download = 'progressfit_data.csv';
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * 旧アプリ validateImportCsv の移植。
+ * ヘッダ厳密一致・1〜10000件・日付形式と重複・数値形式を検証し、
+ * 問題なければ全置換用レコードを返す。
+ */
+function parseBodyCsv(text: string): BodyRecord[] {
+  const lines = text.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+  const header = (lines.shift() ?? '').split(',').map((x) => x.trim());
+  if (
+    header.length !== BODY_CSV_HEADER.length ||
+    new Set(header).size !== BODY_CSV_HEADER.length ||
+    BODY_CSV_HEADER.some((k, i) => header[i] !== k)
+  ) {
+    throw new Error('CSVヘッダが不正です');
+  }
+  if (!lines.length || lines.length > 10000) {
+    throw new Error('CSVは1〜10000件にしてください');
+  }
+  const seen = new Set<string>();
+  const records: BodyRecord[] = [];
+  for (const line of lines) {
+    const cells = line.split(',').map((x) => x.trim());
+    if (cells.length !== header.length) throw new Error('CSVの列数が不正です');
+    const date = cells[0];
+    const parsed = new Date(`${date}T00:00:00`);
+    const dateOk =
+      /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+      !Number.isNaN(parsed.getTime()) &&
+      `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}` ===
+        date;
+    if (!dateOk || seen.has(date)) throw new Error('日付が不正または重複しています');
+    seen.add(date);
+    for (let i = 1; i < header.length; i++) {
+      if (cells[i] === '') continue;
+      if (!/^\d+(?:\.\d+)?$/.test(cells[i]) || !Number.isFinite(Number(cells[i]))) {
+        throw new Error('数値が不正です');
+      }
+    }
+    const num = (i: number) => (cells[i] === '' ? undefined : Number(cells[i]));
+    const required = [num(1), num(2), num(5), num(7)];
+    if (required.some((v) => v === undefined)) {
+      throw new Error('必須項目（体重・体脂肪率・体脂肪量・骨格筋量）が空の行があります');
+    }
+    records.push({
+      date,
+      weightKg: required[0]!,
+      bodyFatPct: required[1]!,
+      bmi: num(3),
+      fitnessScore: num(4),
+      bodyFatKg: required[2]!,
+      muscleKg: num(6),
+      skeletalMuscleKg: required[3]!,
+      visceralFatLevel: num(8),
+    });
+  }
+  return records.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** 目標値の保存先。旧アプリのキーとは分ける（実データ移行時に混ざらないため） */
+const BODY_TARGETS_KEY = 'progress-fit-preview-body-targets-v1';
+
+function loadBodyGoals(): BodyGoals {
+  try {
+    const raw = localStorage.getItem(BODY_TARGETS_KEY);
+    if (raw) return { ...dummyBodyGoals, ...JSON.parse(raw) };
+  } catch {
+    // 読めなければダミー目標で続行
+  }
+  return dummyBodyGoals;
+}
+
+type BodyRange = 'all' | '1y' | '3m';
+type BodyView = 'trend' | 'bodymap' | 'more';
+
+const BODY_RANGE_OPTIONS: { id: BodyRange; label: string; months?: number }[] = [
+  { id: 'all', label: '全期間' },
+  { id: '1y', label: '1年', months: 12 },
+  { id: '3m', label: '3ヶ月', months: 3 },
+];
+
+const BODY_VIEW_OPTIONS: { id: BodyView; label: string }[] = [
+  { id: 'trend', label: 'Trend' },
+  { id: 'bodymap', label: 'BodyMap' },
+  { id: 'more', label: 'More' },
+];
 
 function BodyComposition({
   records,
@@ -701,18 +846,25 @@ function BodyComposition({
     [records],
   );
   const latest = sorted[sorted.length - 1];
-  const [metricId, setMetricId] = useState<BodyMetric>('weightKg');
-  const metric = BODY_METRICS.find((m) => m.id === metricId) ?? BODY_METRICS[0];
+  const [range, setRange] = useState<BodyRange>('all');
+  const [view, setView] = useState<BodyView>('trend');
+  const [metricId, setMetricId] = useState<BodyMetricId>('weightKg');
+  const metric = BODY_ALL_METRICS.find((m) => m.id === metricId) ?? BODY_MAIN_METRICS[0];
+  const [goals, setGoals] = useState<BodyGoals>(loadBodyGoals);
+  const [showList, setShowList] = useState(false);
+  const [showGoals, setShowGoals] = useState(false);
+  const [editingDate, setEditingDate] = useState<string | null>(null);
+  const importRef = useRef<HTMLInputElement>(null);
 
-  // 30日前比の基準（30日以上前で最も新しい記録。無ければ前回）
-  const baseline = useMemo(() => {
-    if (!latest) return undefined;
+  /** 期間フィルタ（最新測定日が基準。旧アプリ filt 相当） */
+  const filtered = useMemo(() => {
+    if (!latest || range === 'all') return sorted;
+    const months = BODY_RANGE_OPTIONS.find((o) => o.id === range)?.months ?? 0;
     const threshold = new Date(`${latest.date}T00:00:00`);
-    threshold.setDate(threshold.getDate() - 30);
-    const thresholdKey = `${threshold.getFullYear()}-${String(threshold.getMonth() + 1).padStart(2, '0')}-${String(threshold.getDate()).padStart(2, '0')}`;
-    const older = sorted.filter((r) => r.date <= thresholdKey);
-    return older[older.length - 1] ?? sorted[sorted.length - 2];
-  }, [sorted, latest]);
+    threshold.setMonth(threshold.getMonth() - months);
+    const key = `${threshold.getFullYear()}-${String(threshold.getMonth() + 1).padStart(2, '0')}-${String(threshold.getDate()).padStart(2, '0')}`;
+    return sorted.filter((r) => r.date >= key);
+  }, [sorted, latest, range]);
 
   const [form, setForm] = useState({
     date: latest?.date ?? '',
@@ -727,9 +879,57 @@ function BodyComposition({
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [formDone, setFormDone] = useState<string | null>(null);
+  const [goalForm, setGoalForm] = useState({
+    weightKg: String(goals.weightKg),
+    bodyFatPct: String(goals.bodyFatPct),
+    bodyFatKg: String(goals.bodyFatKg),
+    skeletalMuscleKg: String(goals.skeletalMuscleKg),
+    heightCm: String(goals.heightCm),
+  });
 
   const setField = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((prev) => ({ ...prev, [key]: e.target.value }));
+
+  const startEdit = (record: BodyRecord) => {
+    setEditingDate(record.date);
+    setForm({
+      date: record.date,
+      weightKg: String(record.weightKg),
+      bodyFatPct: String(record.bodyFatPct),
+      bodyFatKg: String(record.bodyFatKg),
+      skeletalMuscleKg: String(record.skeletalMuscleKg),
+      muscleKg: record.muscleKg !== undefined ? String(record.muscleKg) : '',
+      visceralFatLevel:
+        record.visceralFatLevel !== undefined ? String(record.visceralFatLevel) : '',
+      fitnessScore: record.fitnessScore !== undefined ? String(record.fitnessScore) : '',
+      bmi: record.bmi !== undefined ? String(record.bmi) : '',
+    });
+    setFormError(null);
+    setFormDone(null);
+    setShowList(false);
+  };
+
+  const cancelEdit = () => {
+    setEditingDate(null);
+    setForm((prev) => ({
+      date: latest?.date ?? prev.date,
+      weightKg: '',
+      bodyFatPct: '',
+      bodyFatKg: '',
+      skeletalMuscleKg: '',
+      muscleKg: '',
+      visceralFatLevel: '',
+      fitnessScore: '',
+      bmi: '',
+    }));
+    setFormError(null);
+  };
+
+  const deleteRecord = (date: string) => {
+    if (!window.confirm(`${formatDate(date)}の記録を削除しますか？`)) return;
+    setRecords((prev) => prev.filter((r) => r.date !== date));
+    if (editingDate === date) cancelEdit();
+  };
 
   const submit = () => {
     const required: [keyof typeof form, string][] = [
@@ -765,69 +965,132 @@ function BodyComposition({
       muscleKg: optional('muscleKg'),
       visceralFatLevel: optional('visceralFatLevel'),
       fitnessScore: optional('fitnessScore'),
-      bmi: optional('bmi') ?? Math.round((weightKg / (DUMMY_HEIGHT_CM / 100) ** 2) * 10) / 10,
+      bmi:
+        optional('bmi') ??
+        Math.round((weightKg / (goals.heightCm / 100) ** 2) * 10) / 10,
     };
     setRecords((prev) => {
-      const rest = prev.filter((r) => r.date !== record.date);
+      const rest = prev.filter((r) => r.date !== record.date && r.date !== editingDate);
       return [...rest, record].sort((a, b) => a.date.localeCompare(b.date));
     });
     setFormError(null);
-    setFormDone(`${formatDate(record.date)}の測定を記録したよ`);
+    setFormDone(
+      editingDate
+        ? `${formatDate(record.date)}の測定を更新したよ`
+        : `${formatDate(record.date)}の測定を記録したよ`,
+    );
+    setEditingDate(null);
   };
 
-  if (!latest) return null;
+  const saveGoals = () => {
+    const next: BodyGoals = {
+      weightKg: Number(goalForm.weightKg) || goals.weightKg,
+      bodyFatPct: Number(goalForm.bodyFatPct) || goals.bodyFatPct,
+      bodyFatKg: Number(goalForm.bodyFatKg) || goals.bodyFatKg,
+      skeletalMuscleKg: Number(goalForm.skeletalMuscleKg) || goals.skeletalMuscleKg,
+      heightCm: Number(goalForm.heightCm) || goals.heightCm,
+    };
+    setGoals(next);
+    try {
+      localStorage.setItem(BODY_TARGETS_KEY, JSON.stringify(next));
+    } catch {
+      // 保存できなくても画面上は反映する
+    }
+    setShowGoals(false);
+  };
 
-  const cards: {
-    label: string;
-    value: number;
-    unit: string;
-    delta: number | null;
-    /** 減るのが良い指標か */
-    downIsGood: boolean;
-  }[] = [
-    {
-      label: '体重',
-      value: latest.weightKg,
-      unit: 'kg',
-      delta: baseline ? latest.weightKg - baseline.weightKg : null,
-      downIsGood: true,
-    },
-    {
-      label: '体脂肪率',
-      value: latest.bodyFatPct,
-      unit: '%',
-      delta: baseline ? latest.bodyFatPct - baseline.bodyFatPct : null,
-      downIsGood: true,
-    },
-    {
-      label: '体脂肪量',
-      value: latest.bodyFatKg,
-      unit: 'kg',
-      delta: baseline ? latest.bodyFatKg - baseline.bodyFatKg : null,
-      downIsGood: true,
-    },
-    {
-      label: '骨格筋量',
-      value: latest.skeletalMuscleKg,
-      unit: 'kg',
-      delta: baseline ? latest.skeletalMuscleKg - baseline.skeletalMuscleKg : null,
-      downIsGood: false,
-    },
-  ];
+  const handleImport = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      window.alert('CSVは2MB以下にしてください');
+      return;
+    }
+    try {
+      const text = (await file.text()).trim();
+      if (!text) {
+        window.alert('ファイルが空です');
+        return;
+      }
+      const imported = parseBodyCsv(text);
+      if (
+        !window.confirm(
+          `既存の全データをCSVの${imported.length}件に置き換えます。必要なら先にCSV出力でバックアップしてください。続行しますか？`,
+        )
+      ) {
+        return;
+      }
+      setRecords(imported);
+      setEditingDate(null);
+      window.alert('インポート完了（全置換）');
+    } catch (err) {
+      window.alert(`インポートに失敗しました: ${err instanceof Error ? err.message : err}`);
+    }
+  };
+
+  if (!latest || !filtered.length) return null;
+
+  const firstInRange = filtered[0];
+  const cards = BODY_MAIN_METRICS.map((m) => {
+    const value = bodyMetricValue(latest, m, goals.heightCm)!;
+    const start = bodyMetricValue(firstInRange, m, goals.heightCm)!;
+    return {
+      label: m.label,
+      value,
+      unit: m.unit,
+      delta: value - start,
+      downIsGood: m.id !== 'skeletalMuscleKg',
+    };
+  });
 
   return (
     <section aria-label="体組成" className="body-composition">
       <div className="card-head body-head">
         <h2>体組成</h2>
-        <span className="muted">最新 {formatDate(latest.date)}</span>
+        <span className="muted">
+          {firstInRange.date} → {latest.date}
+        </span>
+      </div>
+      <div className="body-head-actions">
+        <button type="button" className="chip" onClick={() => setShowList(true)}>
+          件数 <b>{filtered.length}</b>
+        </button>
+        <button
+          type="button"
+          className="chip"
+          onClick={() => {
+            setGoalForm({
+              weightKg: String(goals.weightKg),
+              bodyFatPct: String(goals.bodyFatPct),
+              bodyFatKg: String(goals.bodyFatKg),
+              skeletalMuscleKg: String(goals.skeletalMuscleKg),
+              heightCm: String(goals.heightCm),
+            });
+            setShowGoals(true);
+          }}
+        >
+          目標
+        </button>
+      </div>
+
+      <div className="body-seg" role="group" aria-label="期間">
+        {BODY_RANGE_OPTIONS.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            className={range === o.id ? 'body-seg-active' : ''}
+            aria-pressed={range === o.id}
+            onClick={() => setRange(o.id)}
+          >
+            {o.label}
+          </button>
+        ))}
       </div>
 
       <div className="body-cards">
         {cards.map((card) => {
-          const good =
-            card.delta !== null &&
-            card.delta !== 0 &&
-            (card.downIsGood ? card.delta < 0 : card.delta > 0);
+          const rounded = Math.round(card.delta * 10) / 10;
+          const good = rounded !== 0 && (card.downIsGood ? rounded < 0 : rounded > 0);
+          const bad = rounded !== 0 && !good;
           return (
             <div key={card.label} className="card body-card">
               <span className="body-card-label">{card.label}</span>
@@ -835,13 +1098,17 @@ function BodyComposition({
                 {formatBodyValue(card.value)}
                 <span className="body-card-unit">{card.unit}</span>
               </span>
-              {card.delta !== null && (
-                <span className={good ? 'body-card-delta body-card-delta-good' : 'body-card-delta'}>
-                  30日前比 {card.delta > 0 ? '+' : ''}
-                  {card.delta.toFixed(1)}
-                  {card.unit}
-                </span>
-              )}
+              <span
+                className={
+                  good
+                    ? 'body-card-delta body-card-delta-good'
+                    : bad
+                      ? 'body-card-delta body-card-delta-bad'
+                      : 'body-card-delta'
+                }
+              >
+                {formatDelta(card.delta)}
+              </span>
             </div>
           );
         })}
@@ -849,11 +1116,16 @@ function BodyComposition({
 
       <div className="card">
         <div className="card-head">
-          <h2>Trend</h2>
-          <span className="muted">目標ライン付き</span>
+          <h2>{metric.label}</h2>
+          {view === 'bodymap' && (
+            <span className="muted">
+              BMI {bmiOf(latest, goals.heightCm).toFixed(1)}・体脂肪率{' '}
+              {formatBodyValue(latest.bodyFatPct)}%
+            </span>
+          )}
         </div>
-        <div className="chip-row" role="group" aria-label="Trendの指標">
-          {BODY_METRICS.map((m) => (
+        <div className="chip-row" role="group" aria-label="指標">
+          {BODY_MAIN_METRICS.map((m) => (
             <button
               key={m.id}
               type="button"
@@ -865,21 +1137,90 @@ function BodyComposition({
             </button>
           ))}
         </div>
-        <BodyTrend records={sorted} metric={metric} />
-      </div>
 
-      <div className="card">
-        <div className="card-head">
-          <h2>BodyMap</h2>
-          <span className="muted">
-            BMI {bmiOf(latest).toFixed(1)}・体脂肪率 {formatBodyValue(latest.bodyFatPct)}%
-          </span>
+        {view === 'trend' && (
+          <BodyTrend
+            records={filtered}
+            metric={metric}
+            goal={metric.goalKey ? goals[metric.goalKey] : undefined}
+            heightCm={goals.heightCm}
+          />
+        )}
+        {view === 'bodymap' && <BodyMap records={filtered} heightCm={goals.heightCm} />}
+        {view === 'more' && (
+          <>
+            <div className="body-more-grid">
+              {BODY_MORE_METRICS.map((m) => {
+                const value = bodyMetricValue(latest, m, goals.heightCm);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="body-more-item"
+                    onClick={() => {
+                      setMetricId(m.id);
+                      setView('trend');
+                    }}
+                  >
+                    <span className="body-card-label">{m.label}</span>
+                    <span className="body-more-value">
+                      {value !== undefined ? formatBodyValue(value) : '—'}
+                      {m.unit && <span className="body-card-unit">{m.unit}</span>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="body-io-row">
+              <button
+                type="button"
+                className="button-ghost"
+                onClick={() => downloadBodyCsv(sorted)}
+              >
+                CSV出力
+              </button>
+              <button
+                type="button"
+                className="button-ghost"
+                onClick={() => importRef.current?.click()}
+              >
+                CSV取込
+              </button>
+              <button type="button" className="button-ghost" onClick={() => window.print()}>
+                PDF出力
+              </button>
+              <input
+                ref={importRef}
+                type="file"
+                accept=".csv"
+                hidden
+                onChange={(e) => {
+                  void handleImport(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </div>
+            <p className="muted body-form-note">※CSV取込は全置換（replace）です。</p>
+          </>
+        )}
+
+        <div className="body-seg body-view-seg" role="group" aria-label="表示切替">
+          {BODY_VIEW_OPTIONS.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              className={view === o.id ? 'body-seg-active' : ''}
+              aria-pressed={view === o.id}
+              onClick={() => setView(o.id)}
+            >
+              {o.label}
+            </button>
+          ))}
         </div>
-        <BodyMap records={sorted} />
       </div>
 
       <div className="card">
-        <h2>測定を記録</h2>
+        <h2>{editingDate ? '測定を編集' : '測定を記録'}</h2>
         <div className="body-form-grid">
           <label>
             測定日
@@ -971,7 +1312,7 @@ function BodyComposition({
               />
             </label>
             <label>
-              BMI（空なら身長{DUMMY_HEIGHT_CM}cmで自動計算）
+              BMI（空なら身長{goals.heightCm}cmで自動計算）
               <input
                 type="number"
                 inputMode="decimal"
@@ -990,26 +1331,141 @@ function BodyComposition({
         )}
         {formDone && <p className="body-form-done">{formDone}</p>}
         <button type="button" className="button-primary body-form-submit" onClick={submit}>
-          記録する
+          {editingDate ? '更新する' : '記録する'}
         </button>
+        {editingDate && (
+          <button type="button" className="button-ghost body-form-submit" onClick={cancelEdit}>
+            編集をやめる
+          </button>
+        )}
         <p className="muted body-form-note">
-          プレビュー仕様：追加分はこの画面の間だけ保持され、再読み込みで消えます。同じ測定日は上書きされます。
+          プレビュー仕様：追加・編集分はこの画面の間だけ保持され、再読み込みで消えます。同じ測定日は上書きされます。
         </p>
       </div>
 
-      <div className="card">
-        <div className="card-head">
-          <h2>書き出し</h2>
-          <span className="muted">{sorted.length}件</span>
+      {showList && (
+        <div className="body-modal-bg" role="dialog" aria-modal="true" aria-label="記録一覧">
+          <div className="body-modal">
+            <div className="card-head">
+              <h2>記録一覧</h2>
+              <button type="button" className="chip" onClick={() => setShowList(false)}>
+                閉じる
+              </button>
+            </div>
+            <ul className="body-record-list">
+              {[...sorted].reverse().map((r) => (
+                <li key={r.date}>
+                  <button type="button" className="body-record-row" onClick={() => startEdit(r)}>
+                    <span className="body-record-date">{r.date}</span>
+                    <span className="body-record-values">
+                      {formatBodyValue(r.weightKg)}kg・{formatBodyValue(r.bodyFatPct)}%・
+                      {formatBodyValue(r.bodyFatKg)}kg・{formatBodyValue(r.skeletalMuscleKg)}kg
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="body-record-delete"
+                    aria-label={`${r.date}の記録を削除`}
+                    onClick={() => deleteRecord(r.date)}
+                  >
+                    削除
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <p className="muted">全レコードをCSVでダウンロードできるよ。取り込みは次弾で対応予定。</p>
-        <button
-          type="button"
-          className="button-ghost body-export-button"
-          onClick={() => downloadBodyCsv(sorted)}
-        >
-          CSVをダウンロード
-        </button>
+      )}
+
+      {showGoals && (
+        <div className="body-modal-bg" role="dialog" aria-modal="true" aria-label="目標値">
+          <div className="body-modal">
+            <div className="card-head">
+              <h2>目標値（端末に保存）</h2>
+              <button type="button" className="chip" onClick={() => setShowGoals(false)}>
+                閉じる
+              </button>
+            </div>
+            <div className="body-form-grid">
+              {(
+                [
+                  ['weightKg', '体重 目標 (kg)'],
+                  ['bodyFatPct', '体脂肪率 目標 (%)'],
+                  ['bodyFatKg', '体脂肪量 目標 (kg)'],
+                  ['skeletalMuscleKg', '骨格筋量 目標 (kg)'],
+                  ['heightCm', '身長 (cm)'],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key}>
+                  {label}
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.1"
+                    min="0"
+                    value={goalForm[key]}
+                    onChange={(e) =>
+                      setGoalForm((prev) => ({ ...prev, [key]: e.target.value }))
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+            <button type="button" className="button-primary body-form-submit" onClick={saveGoals}>
+              保存する
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* PDF出力（印刷）用サマリー。画面には出さず、印刷時だけA4に収める */}
+      <div className="body-print" aria-hidden="true">
+        <h1>PROGRESS FIT 体組成</h1>
+        <p>
+          {firstInRange.date} → {latest.date}（{filtered.length}件）
+        </p>
+        <table>
+          <tbody>
+            {cards.map((card) => (
+              <tr key={card.label}>
+                <th>{card.label}</th>
+                <td>
+                  {formatBodyValue(card.value)}
+                  {card.unit}（{formatDelta(card.delta)}）
+                </td>
+              </tr>
+            ))}
+            <tr>
+              <th>BMI</th>
+              <td>{bmiOf(latest, goals.heightCm).toFixed(1)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <h2>Trend（{metric.label}）</h2>
+        <BodyTrend
+          records={filtered}
+          metric={metric}
+          goal={metric.goalKey ? goals[metric.goalKey] : undefined}
+          heightCm={goals.heightCm}
+        />
+        <h2>BodyMap</h2>
+        <BodyMap records={filtered} heightCm={goals.heightCm} />
+        <h2>最新記録（{latest.date}）</h2>
+        <table>
+          <tbody>
+            {BODY_ALL_METRICS.map((m) => {
+              const value = bodyMetricValue(latest, m, goals.heightCm);
+              return (
+                <tr key={m.id}>
+                  <th>{m.label}</th>
+                  <td>
+                    {value !== undefined ? `${formatBodyValue(value)}${m.unit}` : '—'}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </section>
   );

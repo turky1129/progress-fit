@@ -84,5 +84,8 @@ export interface BodyRecord {
 export interface BodyGoals {
   weightKg: number;
   bodyFatPct: number;
+  bodyFatKg: number;
   skeletalMuscleKg: number;
+  /** BMI自動計算に使う身長 cm */
+  heightCm: number;
 }

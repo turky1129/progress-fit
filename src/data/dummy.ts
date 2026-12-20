@@ -185,7 +185,9 @@ export const DUMMY_HEIGHT_CM = 172;
 export const dummyBodyGoals: BodyGoals = {
   weightKg: 72,
   bodyFatPct: 18,
+  bodyFatKg: 13,
   skeletalMuscleKg: 33,
+  heightCm: DUMMY_HEIGHT_CM,
 };
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
