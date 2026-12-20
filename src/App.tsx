@@ -41,12 +41,6 @@ import {
 type Tab = 'home' | 'journal' | 'body';
 type Theme = 'forest' | 'light' | 'cyan';
 
-const THEMES: { id: Theme; label: string }[] = [
-  { id: 'forest', label: '深緑×金' },
-  { id: 'light', label: 'ライト' },
-  { id: 'cyan', label: 'シアン×黒' },
-];
-
 const CONDITIONS: SetCondition[] = ['通常', '補助あり', 'その他', '条件不明'];
 
 function loadTheme(): Theme {
@@ -108,19 +102,12 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [journalFocusDate, setJournalFocusDate] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
-  const [theme, setTheme] = useState<Theme>(loadTheme);
+  const [theme] = useState<Theme>(loadTheme);
   // 土台段階では状態はメモリ上のみ。永続化・保存先は未決定（MIGRATION_PLAN参照）。
   const [sessions, setSessions] = useState<Session[]>(dummySessions);
   const [memos, setMemos] = useState<ExerciseMemo[]>(dummyMemos);
   const [bodyRecords, setBodyRecords] = useState<BodyRecord[]>(dummyBodyRecords);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('progress-fit-theme', theme);
-    } catch {
-      // 保存できなくても表示は続ける
-    }
-  }, [theme]);
 
   // 開始・終了の押し忘れをあとから直すための時刻修正
   const updateSessionTime = (
@@ -139,26 +126,6 @@ export default function App() {
     <LazyMotion features={domAnimation} strict>
     <MotionConfig reducedMotion="user">
     <div className="app" data-theme={theme}>
-      <header className="app-header">
-        <div>
-          <h1>PROGRESS FIT</h1>
-          <p className="dummy-note">ダミーデータで開発中</p>
-        </div>
-        <div className="theme-switch" role="group" aria-label="テーマ">
-          {THEMES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={theme === t.id ? 'chip chip-active' : 'chip'}
-              aria-pressed={theme === t.id}
-              onClick={() => setTheme(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </header>
-
       <main className="app-main">
         <m.div
           key={recording ? 'record' : tab}
