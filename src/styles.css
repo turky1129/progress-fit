@@ -1462,3 +1462,23 @@ body {
   font-size: 14px;
   font-weight: 700;
 }
+
+/* BodyMap ゾーン分け（旧アプリ再現） */
+.bodymap-zone-label {
+  fill: var(--ink);
+  opacity: 0.28;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.bodymap-legend-label {
+  fill: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bodymap-axis-title {
+  fill: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+}

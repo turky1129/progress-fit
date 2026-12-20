@@ -533,12 +533,40 @@ function BodyTrend({
     .join(' ');
   const areaPath = `${linePath} L ${coords[coords.length - 1].cx},${height - padBottom} L ${coords[0].cx},${height - padBottom} Z`;
   const latest = points[points.length - 1];
-  // x軸ラベルは最大5個、最初と最後を必ず含める
-  const xTickIdx = Array.from(
+  // x軸ラベル：期間で形式を適応させ、スマホ幅でも被らないようにする。
+  // 長期（旧アプリの全期間級）はフル日付5個、中期は年を2桁に、短期は月/日。
+  const spanDays = Math.max(0, (lastTime - firstTime) / 86400000);
+  const formatXLabel = (date: string) => {
+    if (spanDays >= 400) return date;
+    if (spanDays >= 90) return date.slice(2);
+    const [, m, d] = date.split('-');
+    return `${Number(m)}/${Number(d)}`;
+  };
+  const xTickCandidates = Array.from(
     new Set(
       [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * (points.length - 1))),
     ),
-  );
+  ).map((idx, i, arr) => {
+    const p = points[idx];
+    const label = formatXLabel(p.date);
+    // 10px等幅数字の概算幅。端はアンカーで内側に寄せ、見切れを防ぐ
+    const labelW = label.length * 5.6;
+    const cx = x(p.date);
+    const anchor: 'start' | 'middle' | 'end' =
+      i === 0 ? 'start' : i === arr.length - 1 ? 'end' : 'middle';
+    const left = anchor === 'start' ? cx : anchor === 'end' ? cx - labelW : cx - labelW / 2;
+    return { idx, date: p.date, label, cx, anchor, left, right: left + labelW };
+  });
+  // 記録間隔が偏ってラベル同士が近づいた場合は間引く（最初と最後は優先）
+  const xTicks: typeof xTickCandidates = [];
+  for (const tick of xTickCandidates) {
+    const prev = xTicks[xTicks.length - 1];
+    if (!prev || tick.left >= prev.right + 6) {
+      xTicks.push(tick);
+    } else if (tick.idx === points.length - 1 && xTicks.length > 1) {
+      xTicks[xTicks.length - 1] = tick;
+    }
+  }
   const sel = selected !== null ? points[selected] : null;
   const selCoord = selected !== null ? coords[selected] : null;
   const tooltipText = sel
@@ -597,31 +625,27 @@ function BodyTrend({
         </g>
       ))}
       {/* 縦グリッド＋x軸ラベル */}
-      {xTickIdx.map((idx, i) => {
-        const p = points[idx];
-        const anchor = i === 0 ? 'start' : i === xTickIdx.length - 1 ? 'end' : 'middle';
-        return (
-          <g key={p.date}>
-            <line
-              x1={x(p.date)}
-              x2={x(p.date)}
-              y1={padTop}
-              y2={height - padBottom}
-              stroke="var(--hairline)"
-              strokeWidth="1"
-              opacity="0.45"
-            />
-            <text
-              x={x(p.date)}
-              y={height - padBottom + 16}
-              textAnchor={anchor}
-              className="trend-svg-label trend-svg-xlabel"
-            >
-              {p.date}
-            </text>
-          </g>
-        );
-      })}
+      {xTicks.map((tick) => (
+        <g key={tick.date}>
+          <line
+            x1={tick.cx}
+            x2={tick.cx}
+            y1={padTop}
+            y2={height - padBottom}
+            stroke="var(--hairline)"
+            strokeWidth="1"
+            opacity="0.45"
+          />
+          <text
+            x={tick.cx}
+            y={height - padBottom + 16}
+            textAnchor={tick.anchor}
+            className="trend-svg-label trend-svg-xlabel"
+          >
+            {tick.label}
+          </text>
+        </g>
+      ))}
       <path d={areaPath} fill="var(--accent)" opacity="0.1" />
       {goal !== undefined && (
         <>
@@ -699,11 +723,11 @@ function BodyTrend({
 
 function BodyMap({ records, heightCm }: { records: BodyRecord[]; heightCm: number }) {
   const width = 340;
-  const height = 230;
-  const padLeft = 36;
-  const padRight = 16;
-  const padTop = 16;
-  const padBottom = 32;
+  const height = 264;
+  const padLeft = 46;
+  const padRight = 14;
+  const padTop = 32;
+  const padBottom = 46;
   // 旧アプリと同じ固定軸（BMI 15–35 × 体脂肪率 5–40%）
   const bmiMin = 15;
   const bmiMax = 35;
@@ -716,7 +740,28 @@ function BodyMap({ records, heightCm }: { records: BodyRecord[]; heightCm: numbe
     padTop + (1 - (clamp(fat, fatMin, fatMax) - fatMin) / (fatMax - fatMin)) * (height - padTop - padBottom);
   const first = records[0];
   const latest = records[records.length - 1];
-  const trajectory = records.map((r) => `${x(bmiOf(r, heightCm))},${y(r.bodyFatPct)}`).join(' ');
+  // 旧アプリ bodyMapBackgroundPlugin のゾーン分け（BMI境界18.5/25、体脂肪率境界10/20/30）
+  const zones: { bmiLo: number; bmiHi: number; fatLo: number; fatHi: number; fill: string; label: string }[] = [
+    { bmiLo: 0, bmiHi: 18.5, fatLo: 5, fatHi: 10, fill: 'rgba(124, 255, 140, 0.05)', label: '低脂肪' },
+    { bmiLo: 0, bmiHi: 18.5, fatLo: 10, fatHi: 20, fill: 'rgba(255, 255, 255, 0.02)', label: '低体重' },
+    { bmiLo: 0, bmiHi: 18.5, fatLo: 20, fatHi: 45, fill: 'rgba(255, 106, 122, 0.05)', label: '隠れ肥満' },
+    { bmiLo: 18.5, bmiHi: 25, fatLo: 5, fatHi: 10, fill: 'rgba(255, 180, 100, 0.05)', label: '低脂肪' },
+    { bmiLo: 18.5, bmiHi: 25, fatLo: 10, fatHi: 20, fill: 'rgba(106, 227, 255, 0.12)', label: '理想的' },
+    { bmiLo: 18.5, bmiHi: 25, fatLo: 20, fatHi: 30, fill: 'rgba(255, 255, 255, 0.03)', label: '脂肪過多' },
+    { bmiLo: 18.5, bmiHi: 25, fatLo: 30, fatHi: 45, fill: 'rgba(106, 227, 255, 0.08)', label: '境界型肥満' },
+    { bmiLo: 25, bmiHi: 45, fatLo: 5, fatHi: 20, fill: 'rgba(167, 139, 250, 0.05)', label: '過体重' },
+    { bmiLo: 25, bmiHi: 45, fatLo: 20, fatHi: 45, fill: 'rgba(255, 106, 122, 0.10)', label: '肥満' },
+  ];
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+  // 凡例（推移／開始／最新）を上部中央に
+  const legend: { label: string; fill: string; opacity: number }[] = [
+    { label: '推移', fill: '#8fd0c5', opacity: 0.55 },
+    { label: '開始', fill: '#a78bfa', opacity: 0.9 },
+    { label: '最新', fill: '#ffb464', opacity: 1 },
+  ];
+  const legendItemW = 62;
+  const legendStartX = padLeft + (plotW - legendItemW * legend.length) / 2;
   return (
     <svg
       className="trend-svg"
@@ -724,6 +769,40 @@ function BodyMap({ records, heightCm }: { records: BodyRecord[]; heightCm: numbe
       role="img"
       aria-label={`BodyMap。最新BMI${bmiOf(latest, heightCm).toFixed(1)}、体脂肪率${formatBodyValue(latest.bodyFatPct)}%`}
     >
+      <defs>
+        {zones.map((z, i) => (
+          <clipPath key={i} id={`bodymap-zone-${i}`}>
+            <rect
+              x={x(z.bmiLo)}
+              y={y(z.fatHi)}
+              width={x(z.bmiHi) - x(z.bmiLo)}
+              height={y(z.fatLo) - y(z.fatHi)}
+            />
+          </clipPath>
+        ))}
+      </defs>
+      {/* ゾーン背景＋中央ラベル（区画でクリップ） */}
+      {zones.map((z, i) => (
+        <g key={i}>
+          <rect
+            x={x(z.bmiLo)}
+            y={y(z.fatHi)}
+            width={x(z.bmiHi) - x(z.bmiLo)}
+            height={y(z.fatLo) - y(z.fatHi)}
+            fill={z.fill}
+          />
+          <text
+            x={(x(z.bmiLo) + x(z.bmiHi)) / 2}
+            y={(y(z.fatLo) + y(z.fatHi)) / 2 + 3.5}
+            textAnchor="middle"
+            className="bodymap-zone-label"
+            clipPath={`url(#bodymap-zone-${i})`}
+          >
+            {z.label}
+          </text>
+        </g>
+      ))}
+      {/* グリッド＋軸ラベル */}
       {[15, 20, 25, 30, 35].map((bmi) => (
         <g key={bmi}>
           <line
@@ -733,6 +812,7 @@ function BodyMap({ records, heightCm }: { records: BodyRecord[]; heightCm: numbe
             y2={height - padBottom}
             stroke="var(--hairline)"
             strokeWidth="1"
+            opacity="0.6"
           />
           <text x={x(bmi)} y={height - padBottom + 16} textAnchor="middle" className="trend-svg-label">
             {bmi}
@@ -748,75 +828,112 @@ function BodyMap({ records, heightCm }: { records: BodyRecord[]; heightCm: numbe
             y2={y(fat)}
             stroke="var(--hairline)"
             strokeWidth="1"
+            opacity="0.6"
           />
-          {fat % 10 === 0 && (
-            <text x={padLeft - 6} y={y(fat) + 4} textAnchor="end" className="trend-svg-label">
-              {fat}%
-            </text>
-          )}
+          <text x={padLeft - 6} y={y(fat) + 4} textAnchor="end" className="trend-svg-label">
+            {fat}
+          </text>
         </g>
       ))}
-      <polyline
-        points={trajectory}
-        fill="none"
-        stroke="var(--ink-muted)"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        opacity="0.65"
-      />
-      {records.slice(1, -1).map((r) => (
+      {/* ゾーン境界線（BMI 18.5/25、体脂肪率 10/20/30） */}
+      {[18.5, 25].map((bmi) => (
+        <line
+          key={bmi}
+          x1={x(bmi)}
+          x2={x(bmi)}
+          y1={padTop}
+          y2={height - padBottom}
+          stroke="var(--ink)"
+          strokeWidth="1"
+          opacity="0.18"
+        />
+      ))}
+      {[10, 20, 30].map((fat) => (
+        <line
+          key={fat}
+          x1={padLeft}
+          x2={width - padRight}
+          y1={y(fat)}
+          y2={y(fat)}
+          stroke="var(--ink)"
+          strokeWidth="1"
+          opacity="0.18"
+        />
+      ))}
+      {/* 凡例 */}
+      {legend.map((item, i) => (
+        <g key={item.label}>
+          <circle
+            cx={legendStartX + i * legendItemW + 7}
+            cy={16}
+            r="6"
+            fill={item.fill}
+            opacity={item.opacity}
+          />
+          <text
+            x={legendStartX + i * legendItemW + 17}
+            y={20}
+            className="bodymap-legend-label"
+          >
+            {item.label}
+          </text>
+        </g>
+      ))}
+      {/* 軸タイトル */}
+      <text
+        x={padLeft + plotW / 2}
+        y={height - 6}
+        textAnchor="middle"
+        className="bodymap-axis-title"
+      >
+        BMI
+      </text>
+      <text
+        x={14}
+        y={padTop + plotH / 2}
+        textAnchor="middle"
+        className="bodymap-axis-title"
+        transform={`rotate(-90 14 ${padTop + plotH / 2})`}
+      >
+        体脂肪率 (%)
+      </text>
+      {/* 推移の点（小さく半透明、最新は除く） */}
+      {records.slice(0, -1).map((r) => (
         <circle
           key={r.date}
           cx={x(bmiOf(r, heightCm))}
           cy={y(r.bodyFatPct)}
-          r="3"
-          fill="var(--ink-muted)"
+          r="2.6"
+          fill="#8fd0c5"
           opacity="0.55"
         />
       ))}
-      {/* 開始点（控えめ） */}
+      {/* 開始点（紫） */}
       <circle
         cx={x(bmiOf(first, heightCm))}
         cy={y(first.bodyFatPct)}
         r="4.5"
-        fill="var(--surface-1)"
-        stroke="var(--ink-muted)"
-        strokeWidth="2"
+        fill="rgba(167, 139, 250, 0.85)"
+        stroke="#a78bfa"
+        strokeWidth="1.5"
       />
-      <text
-        x={x(bmiOf(first, heightCm))}
-        y={y(first.bodyFatPct) - 10}
-        textAnchor="middle"
-        className="trend-svg-label"
-      >
-        開始
-      </text>
-      {/* 最新点（大きく金色） */}
+      {/* 最新点（橙＋リング） */}
       <circle
         cx={x(bmiOf(latest, heightCm))}
         cy={y(latest.bodyFatPct)}
-        r="9"
+        r="8"
         fill="none"
-        stroke="var(--accent)"
-        strokeWidth="2"
-        opacity="0.55"
+        stroke="rgba(255, 180, 100, 0.45)"
+        strokeWidth="1.5"
       />
-      <circle cx={x(bmiOf(latest, heightCm))} cy={y(latest.bodyFatPct)} r="5.5" fill="var(--accent)" />
-      <text
-        x={x(bmiOf(latest, heightCm))}
-        y={y(latest.bodyFatPct) - 16}
-        textAnchor="middle"
-        className="trend-svg-value"
-      >
-        最新
-      </text>
-      <text x={width - padRight} y={height - 4} textAnchor="end" className="trend-svg-label">
-        BMI →
-      </text>
-      <text x={padLeft - 6} y={padTop - 4} textAnchor="end" className="trend-svg-label">
-        体脂肪率
-      </text>
+      <circle
+        cx={x(bmiOf(latest, heightCm))}
+        cy={y(latest.bodyFatPct)}
+        r="4.5"
+        fill="#ffb464"
+        stroke="#ffb464"
+        strokeWidth="2"
+      />
     </svg>
   );
 }
