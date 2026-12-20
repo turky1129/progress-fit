@@ -456,6 +456,20 @@ function formatDelta(delta: number): string {
   return `${r > 0 ? '+' : ''}${r.toFixed(1)}`;
 }
 
+/** きりのいい刻み（Chart.jsの自動スケール風） */
+function niceTicks(lo: number, hi: number, target = 6): number[] {
+  const span = Math.max(hi - lo, 0.1);
+  const raw = span / target;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
+  const start = Math.ceil(lo / step) * step;
+  const ticks: number[] = [];
+  for (let v = start; v <= hi + step * 0.001; v += step) {
+    ticks.push(Math.round(v * 1000) / 1000);
+  }
+  return ticks;
+}
+
 function BodyTrend({
   records,
   metric,
@@ -467,11 +481,18 @@ function BodyTrend({
   goal?: number;
   heightCm: number;
 }) {
+  const [selected, setSelected] = useState<number | null>(null);
+  // 指標・期間（records）が変わったら選択をリセット
+  useEffect(() => {
+    setSelected(null);
+  }, [metric.id, records]);
+
   const width = 340;
-  const height = 176;
-  const padX = 34;
-  const padTop = 22;
-  const padBottom = 26;
+  const height = 236;
+  const padLeft = 38;
+  const padRight = 12;
+  const padTop = 16;
+  const padBottom = 32;
   const points = records
     .map((r) => ({ date: r.date, value: bodyMetricValue(r, metric, heightCm) }))
     .filter((p): p is { date: string; value: number } => p.value !== undefined);
@@ -480,79 +501,198 @@ function BodyTrend({
   const min = Math.min(...values, ...(goal !== undefined ? [goal] : []));
   const max = Math.max(...values, ...(goal !== undefined ? [goal] : []));
   const span = Math.max(max - min, 1);
-  const lo = min - span * 0.18;
-  const hi = max + span * 0.18;
+  const lo = min - span * 0.08;
+  const hi = max + span * 0.08;
+  const yTicks = niceTicks(lo, hi);
+  const yLo = Math.min(lo, yTicks[0] ?? lo);
+  const yHi = Math.max(hi, yTicks[yTicks.length - 1] ?? hi);
   const firstTime = new Date(`${points[0].date}T00:00:00`).getTime();
   const lastTime = new Date(`${points[points.length - 1].date}T00:00:00`).getTime();
   const x = (date: string) =>
     lastTime === firstTime
-      ? width / 2
-      : padX +
+      ? (padLeft + width - padRight) / 2
+      : padLeft +
         ((new Date(`${date}T00:00:00`).getTime() - firstTime) / (lastTime - firstTime)) *
-          (width - padX * 2);
+          (width - padLeft - padRight);
   const y = (v: number) =>
-    padTop + (1 - (v - lo) / (hi - lo)) * (height - padTop - padBottom);
-  const line = points.map((p) => `${x(p.date)},${y(p.value)}`).join(' ');
-  const area = `${padX},${height - padBottom} ${line} ${width - padX},${height - padBottom}`;
+    padTop + (1 - (v - yLo) / (yHi - yLo)) * (height - padTop - padBottom);
+  const coords = points.map((p) => ({ cx: x(p.date), cy: y(p.value) }));
+  // 旧版 Chart.js の tension .35 相当のなめらかな曲線
+  const linePath = coords
+    .map((c, i) => {
+      if (i === 0) return `M ${c.cx},${c.cy}`;
+      const prev = coords[i - 1];
+      const prevPrev = coords[i - 2] ?? prev;
+      const next = coords[i + 1] ?? c;
+      const c1x = prev.cx + (c.cx - prevPrev.cx) / 6;
+      const c1y = prev.cy + (c.cy - prevPrev.cy) / 6;
+      const c2x = c.cx - (next.cx - prev.cx) / 6;
+      const c2y = c.cy - (next.cy - prev.cy) / 6;
+      return `C ${c1x},${c1y} ${c2x},${c2y} ${c.cx},${c.cy}`;
+    })
+    .join(' ');
+  const areaPath = `${linePath} L ${coords[coords.length - 1].cx},${height - padBottom} L ${coords[0].cx},${height - padBottom} Z`;
   const latest = points[points.length - 1];
+  // x軸ラベルは最大5個、最初と最後を必ず含める
+  const xTickIdx = Array.from(
+    new Set(
+      [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * (points.length - 1))),
+    ),
+  );
+  const sel = selected !== null ? points[selected] : null;
+  const selCoord = selected !== null ? coords[selected] : null;
+  const tooltipText = sel
+    ? `${metric.label}${metric.unit ? ` (${metric.unit})` : ''}: ${formatBodyValue(sel.value)}`
+    : '';
+  const tooltipW = Math.max(sel?.date.length ?? 0, tooltipText.length) * 6.4 + 18;
+  const tooltipX = selCoord
+    ? Math.min(Math.max(selCoord.cx - tooltipW / 2, padLeft - 30), width - tooltipW - 2)
+    : 0;
+  const tooltipY = selCoord ? Math.max(selCoord.cy - 52, 2) : 0;
+
+  const handlePointer = (e: React.PointerEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * width;
+    const py = ((e.clientY - rect.top) / rect.height) * height;
+    let nearest = 0;
+    let nearestDist = Infinity;
+    coords.forEach((c, i) => {
+      const d = Math.hypot(c.cx - px, c.cy - py);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearest = i;
+      }
+    });
+    // 同じ点をもう一度、または点から離れた場所をタップしたら消す
+    if (selected === nearest || nearestDist > 42) {
+      setSelected(null);
+    } else {
+      setSelected(nearest);
+    }
+  };
+
   return (
     <svg
-      className="trend-svg"
+      className="trend-svg trend-svg-interactive"
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label={`${metric.label}の推移。最新${formatBodyValue(latest.value)}${metric.unit}${goal !== undefined ? `、目標${goal}${metric.unit}` : ''}`}
+      aria-label={`${metric.label}の推移。最新${formatBodyValue(latest.value)}${metric.unit}${goal !== undefined ? `、目標${goal}${metric.unit}` : ''}。点をタップすると値が見られる`}
+      onPointerDown={handlePointer}
     >
-      <polygon points={area} fill="var(--accent)" opacity="0.12" />
+      {/* 横グリッド＋y軸ラベル */}
+      {yTicks.map((v) => (
+        <g key={v}>
+          <line
+            x1={padLeft}
+            x2={width - padRight}
+            y1={y(v)}
+            y2={y(v)}
+            stroke="var(--hairline)"
+            strokeWidth="1"
+            opacity="0.7"
+          />
+          <text x={padLeft - 6} y={y(v) + 4} textAnchor="end" className="trend-svg-label">
+            {Number.isInteger(v) ? v : v.toFixed(1)}
+          </text>
+        </g>
+      ))}
+      {/* 縦グリッド＋x軸ラベル */}
+      {xTickIdx.map((idx, i) => {
+        const p = points[idx];
+        const anchor = i === 0 ? 'start' : i === xTickIdx.length - 1 ? 'end' : 'middle';
+        return (
+          <g key={p.date}>
+            <line
+              x1={x(p.date)}
+              x2={x(p.date)}
+              y1={padTop}
+              y2={height - padBottom}
+              stroke="var(--hairline)"
+              strokeWidth="1"
+              opacity="0.45"
+            />
+            <text
+              x={x(p.date)}
+              y={height - padBottom + 16}
+              textAnchor={anchor}
+              className="trend-svg-label trend-svg-xlabel"
+            >
+              {p.date}
+            </text>
+          </g>
+        );
+      })}
+      <path d={areaPath} fill="var(--accent)" opacity="0.1" />
       {goal !== undefined && (
         <>
           <line
-            x1={padX}
-            x2={width - padX}
+            x1={padLeft}
+            x2={width - padRight}
             y1={y(goal)}
             y2={y(goal)}
-            stroke="var(--accent)"
-            strokeWidth="1.5"
-            strokeDasharray="5 4"
-            opacity="0.75"
+            stroke="var(--good)"
+            strokeWidth="1.2"
+            strokeDasharray="6 5"
+            opacity="0.85"
           />
-          <text x={width - padX} y={y(goal) - 6} textAnchor="end" className="trend-svg-label">
-            目標 {goal}
-            {metric.unit}
+          <text
+            x={padLeft + 6}
+            y={Math.max(y(goal) - 6, padTop + 10)}
+            className="trend-svg-target"
+          >
+            TARGET {goal.toFixed(1)}
           </text>
         </>
       )}
-      <polyline
-        points={line}
+      <path
+        d={linePath}
         fill="none"
         stroke="var(--accent)"
-        strokeWidth="2.5"
+        strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle
-        cx={x(latest.date)}
-        cy={y(latest.value)}
-        r="5"
-        fill="var(--accent)"
-        stroke="var(--surface-1)"
-        strokeWidth="2"
-      />
-      <text x={x(latest.date)} y={y(latest.value) - 12} textAnchor="end" className="trend-svg-value">
-        {formatBodyValue(latest.value)}
-        {metric.unit}
-      </text>
-      <text x={padX} y={height - 6} textAnchor="middle" className="trend-svg-label">
-        {formatDate(points[0].date).replace(/（.）/, '')}
-      </text>
-      <text x={width - padX} y={height - 6} textAnchor="middle" className="trend-svg-label">
-        {formatDate(latest.date).replace(/（.）/, '')}
-      </text>
-      <text x={padX - 6} y={y(max) + 4} textAnchor="end" className="trend-svg-label">
-        {formatBodyValue(max)}
-      </text>
-      <text x={padX - 6} y={y(min) + 4} textAnchor="end" className="trend-svg-label">
-        {formatBodyValue(min)}
-      </text>
+      {/* 各測定点のドット */}
+      {coords.map((c, i) => (
+        <circle
+          key={points[i].date}
+          cx={c.cx}
+          cy={c.cy}
+          r={i === selected ? 5.5 : i === coords.length - 1 ? 4 : 2.6}
+          fill="var(--accent)"
+          stroke="var(--surface-1)"
+          strokeWidth={i === selected || i === coords.length - 1 ? 2 : 1}
+        />
+      ))}
+      {sel && selCoord && (
+        <g className="trend-tooltip" pointerEvents="none">
+          <line
+            x1={selCoord.cx}
+            x2={selCoord.cx}
+            y1={padTop}
+            y2={height - padBottom}
+            stroke="var(--ink-muted)"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+            opacity="0.6"
+          />
+          <rect
+            x={tooltipX}
+            y={tooltipY}
+            width={tooltipW}
+            height="40"
+            rx="8"
+            fill="var(--surface-2)"
+            stroke="var(--hairline)"
+          />
+          <text x={tooltipX + 9} y={tooltipY + 16} className="trend-svg-value">
+            {sel.date}
+          </text>
+          <text x={tooltipX + 9} y={tooltipY + 32} className="trend-svg-label trend-tooltip-value">
+            {tooltipText}
+          </text>
+        </g>
+      )}
     </svg>
   );
 }
@@ -599,7 +739,7 @@ function BodyMap({ records, heightCm }: { records: BodyRecord[]; heightCm: numbe
           </text>
         </g>
       ))}
-      {[10, 20, 30, 40].map((fat) => (
+      {[5, 10, 15, 20, 25, 30, 35, 40].map((fat) => (
         <g key={fat}>
           <line
             x1={padLeft}
@@ -609,9 +749,11 @@ function BodyMap({ records, heightCm }: { records: BodyRecord[]; heightCm: numbe
             stroke="var(--hairline)"
             strokeWidth="1"
           />
-          <text x={padLeft - 6} y={y(fat) + 4} textAnchor="end" className="trend-svg-label">
-            {fat}%
-          </text>
+          {fat % 10 === 0 && (
+            <text x={padLeft - 6} y={y(fat) + 4} textAnchor="end" className="trend-svg-label">
+              {fat}%
+            </text>
+          )}
         </g>
       ))}
       <polyline

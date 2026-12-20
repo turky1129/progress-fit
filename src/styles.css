@@ -24,6 +24,7 @@ body {
   --ink: #f2ead8;
   --ink-muted: #b9c4b4;
   --accent: #c9a227;
+  --good: #7ee787;
   --on-accent: #1a1405;
   --hairline: #2c4234;
 
@@ -39,6 +40,7 @@ body {
   --ink: #22302a;
   --ink-muted: #54645a;
   --accent: #1e5c46;
+  --good: #1a7f4b;
   --on-accent: #ffffff;
   --hairline: #ddd2bd;
 }
@@ -50,6 +52,7 @@ body {
   --ink: #e6f6fb;
   --ink-muted: #9db8c2;
   --accent: #22d3ee;
+  --good: #4ade80;
   --on-accent: #04222b;
   --hairline: #1d3542;
 }
@@ -367,6 +370,28 @@ input:focus-visible {
   fill: var(--ink-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+.trend-svg-xlabel {
+  font-size: 10px;
+}
+
+.trend-svg-target {
+  fill: var(--good);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-svg-interactive {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.trend-tooltip-value {
+  fill: var(--ink);
 }
 
 .entry-list {
