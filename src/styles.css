@@ -1427,3 +1427,11 @@ body {
     margin: 0;
   }
 }
+
+.body-head-actions .body-record-cta {
+  flex: 1;
+  min-height: 52px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}

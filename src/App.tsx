@@ -1037,6 +1037,17 @@ function BodyComposition({
         >
           目標
         </button>
+        <button
+          type="button"
+          className="button-primary body-record-cta"
+          onClick={() => {
+            const el = document.getElementById('body-record-form');
+            el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            el?.querySelector<HTMLInputElement>('input[type="number"]')?.focus({ preventScroll: true });
+          }}
+        >
+          記録
+        </button>
       </div>
 
       <div className="body-seg" role="group" aria-label="期間">
@@ -1186,7 +1197,7 @@ function BodyComposition({
         </div>
       </div>
 
-      <div className="card">
+      <div className="card" id="body-record-form">
         <h2>{editingDate ? '測定を編集' : '測定を記録'}</h2>
         <div className="body-form-grid">
           <label>
