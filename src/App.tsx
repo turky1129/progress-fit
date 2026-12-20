@@ -245,8 +245,8 @@ function MuscleMapFigure({ counts }: { counts: Record<MuscleGroup, number> }) {
     const g = REGION_GROUP[group];
     const count = g ? counts[g] : 0;
     if (count >= 3) return { fill: 'url(#pf-hot)', opacity: 0.82 };
-    if (count === 2) return { fill: 'url(#pf-warm)', opacity: 0.72 };
-    if (count === 1) return { fill: 'url(#pf-medium)', opacity: 0.62 };
+    if (count === 2) return { fill: 'url(#pf-warm)', opacity: 0.82 };
+    if (count === 1) return { fill: 'url(#pf-medium)', opacity: 0.78 };
     return { fill: 'transparent', opacity: 0 };
   };
   return (
