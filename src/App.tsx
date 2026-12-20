@@ -303,7 +303,6 @@ function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
     [sessions],
   );
   return (
-    <div className="card heatmap-card">
       <div className="heatmap-row">
         <div className="body-map">
           <MuscleMapFigure counts={muscle.counts} />
@@ -323,13 +322,13 @@ function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
                     : undefined
                 }
               >
+                <span className="muscle-count-x">×</span>
                 <span className="muscle-count-num">{muscle.counts[group]}</span>
               </strong>
             </li>
           ))}
         </ul>
       </div>
-    </div>
   );
 }
 
@@ -353,7 +352,7 @@ function WeeklyCalendar({
     return { date: d.getDate(), iso };
   });
   return (
-    <div className="card week-card" aria-label="直近7日">
+    <div className="week-card" aria-label="直近7日">
       {days.map((day) => (
         <button
           type="button"
@@ -451,8 +450,11 @@ function Home({
 }) {
   return (
     <section aria-label="ホーム" className="home">
-      <MuscleHeatmap sessions={sessions} />
-      <WeeklyCalendar sessions={sessions} onSelectDay={onSelectDay} />
+      <div className="card heatmap-card">
+        <MuscleHeatmap sessions={sessions} />
+        <div className="home-divider" aria-hidden="true" />
+        <WeeklyCalendar sessions={sessions} onSelectDay={onSelectDay} />
+      </div>
       <m.button
         type="button"
         className="start-button"

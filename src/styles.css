@@ -1053,3 +1053,20 @@ body {
 .muscle-count-value {
   grid-template-columns: 1.6ch;
 }
+
+/* --- ホーム統合カード（模型＋回数＋直近7日） --- */
+.home-divider {
+  border-top: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  margin: 12px -4px 8px;
+}
+
+.muscle-count-value {
+  grid-template-columns: auto 1.6ch;
+  column-gap: 1px;
+}
+
+.muscle-count-x {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.75;
+}
