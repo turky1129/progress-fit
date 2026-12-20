@@ -53,3 +53,36 @@ export const SESSION_KIND_LABEL: Record<SessionKind, string> = {
   normal: '通常',
   personal: 'パーソナル',
 };
+
+/**
+ * 体組成の測定記録。データ形式の正本はここ。
+ * 旧・体組成記録アプリの入力項目と対応する（必須4項目＋任意4項目）。
+ * CSV書き出し／取り込み（次弾）もこの形を基準にする。
+ */
+export interface BodyRecord {
+  /** YYYY-MM-DD（測定日） */
+  date: string;
+  /** 体重 kg（必須） */
+  weightKg: number;
+  /** 体脂肪率 %（必須） */
+  bodyFatPct: number;
+  /** 体脂肪量 kg（必須） */
+  bodyFatKg: number;
+  /** 骨格筋量 kg（必須） */
+  skeletalMuscleKg: number;
+  /** 筋肉量 kg（任意） */
+  muscleKg?: number;
+  /** 内臓脂肪レベル（任意） */
+  visceralFatLevel?: number;
+  /** フィットネススコア（任意） */
+  fitnessScore?: number;
+  /** BMI（任意。無ければ身長から計算する） */
+  bmi?: number;
+}
+
+/** 体組成の目標値。Trendの目標ラインに使う */
+export interface BodyGoals {
+  weightKg: number;
+  bodyFatPct: number;
+  skeletalMuscleKg: number;
+}

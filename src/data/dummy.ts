@@ -1,4 +1,6 @@
 import type {
+  BodyGoals,
+  BodyRecord,
   ExerciseMemo,
   MuscleGroup,
   Session,
@@ -174,3 +176,53 @@ export const DEFAULT_SET: Record<string, { weightKg: number; reps: number }> = {
   ラットプルダウン: { weightKg: 60, reps: 8 },
   ショルダープレス: { weightKg: 30, reps: 8 },
 };
+
+
+/** BMI自動計算用の身長（ダミー） */
+export const DUMMY_HEIGHT_CM = 172;
+
+/** 体組成の目標値（ダミー） */
+export const dummyBodyGoals: BodyGoals = {
+  weightKg: 72,
+  bodyFatPct: 18,
+  skeletalMuscleKg: 33,
+};
+
+const round1 = (v: number) => Math.round(v * 10) / 10;
+
+/**
+ * 体組成のダミー測定記録。約3か月分を週2〜3回ペースで生成する。
+ * 体重・体脂肪は緩やかに減り、骨格筋量は微増。日々のばらつき付き。
+ * 最新日はダミーセッションの最新日（2026-12-16）に合わせる。
+ */
+export const dummyBodyRecords: BodyRecord[] = (() => {
+  const start = new Date('2026-09-16T00:00:00');
+  const totalDays = 91; // 2026-09-16 〜 2026-12-16
+  const records: BodyRecord[] = [];
+  const measureDays = [...Array.from({ length: 31 }, (_, i) => i * 3), totalDays];
+  for (const day of measureDays) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + day);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate(),
+    ).padStart(2, '0')}`;
+    const t = day / totalDays; // 0 → 1
+    // 日々のばらつき（決定的な疑似ノイズ。再現性のため乱数は使わない）
+    const noise = Math.sin(day * 2.7) * 0.35 + Math.sin(day * 0.9 + 1.3) * 0.25;
+    const weightKg = round1(78.4 + (74.6 - 78.4) * t + noise);
+    const bodyFatPct = round1(24.5 + (20.8 - 24.5) * t + noise * 0.7);
+    const skeletalMuscleKg = round1(31.2 + (32.0 - 31.2) * t + noise * 0.15);
+    records.push({
+      date,
+      weightKg,
+      bodyFatPct,
+      bodyFatKg: round1((weightKg * bodyFatPct) / 100),
+      skeletalMuscleKg,
+      muscleKg: round1(52.1 + (53.0 - 52.1) * t + noise * 0.2),
+      visceralFatLevel: Math.round(11 + (9 - 11) * t),
+      fitnessScore: Math.round(68 + (76 - 68) * t + noise),
+      bmi: round1(weightKg / (DUMMY_HEIGHT_CM / 100) ** 2),
+    });
+  }
+  return records;
+})();

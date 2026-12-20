@@ -1070,3 +1070,135 @@ body {
   font-weight: 600;
   opacity: 0.75;
 }
+
+/* --- 体組成タブ（数字カード／Trend／BodyMap／入力） --- */
+.body-head {
+  margin: 12px 2px 0;
+}
+
+.body-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.body-cards .body-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 18px;
+}
+
+.body-card-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.body-card-value {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.body-card-unit {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-left: 3px;
+}
+
+.body-card-delta {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.body-card-delta-good {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.body-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.body-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-muted);
+  min-width: 0;
+}
+
+.body-form-grid input {
+  min-height: 48px;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.body-form-optional {
+  margin-top: 14px;
+}
+
+.body-form-optional summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.body-form-error {
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e0654f;
+}
+
+.body-form-done {
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.body-form-submit {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.body-form-note {
+  margin: 10px 0 0;
+}
+
+.body-export-button {
+  width: 100%;
+  margin-top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body-composition .chip,
+  .body-composition button {
+    transition: none;
+  }
+}
