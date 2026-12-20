@@ -854,13 +854,13 @@ input:focus-visible {
 }
 
 .app[data-theme='forest'] .muscle-counts strong {
-  font-family: Georgia, 'Times New Roman', serif;
   font-size: 17px;
+  font-weight: 800;
 }
 
 .app[data-theme='forest'] .best-number {
-  font-family: Georgia, 'Times New Roman', serif;
   font-size: 31px;
+  font-weight: 800;
   color: #f6e7bd;
 }
 
