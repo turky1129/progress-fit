@@ -956,3 +956,10 @@ input:focus-visible {
   text-indent: 0.34em;
 }
 
+
+/* 筋肉マップ v6（ぴこ作・2026-12-20） */
+.muscle-map {
+  width: 136px;
+  height: auto;
+  display: block;
+}

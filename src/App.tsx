@@ -23,6 +23,8 @@ import type {
   SetCondition,
 } from './domain/types';
 import { MUSCLE_GROUPS, SESSION_KIND_LABEL } from './domain/types';
+import { MUSCLE_REGIONS } from './data/muscleMapPaths';
+import { MUSCLE_MAP_BASE } from './data/muscleMapBase';
 import {
   DEFAULT_SET,
   EXERCISE_MUSCLE_GROUPS,
@@ -228,103 +230,65 @@ function heatColor(count: number): string {
   return '#e08a76';
 }
 
-function heatOpacity(count: number): number {
-  if (count <= 0) return 0;
-  if (count === 1) return 0.45;
-  if (count === 2) return 0.72;
-  return 0.95;
-}
+const REGION_GROUP: Record<string, MuscleGroup | undefined> = {
+  chest: '胸',
+  back: '背中',
+  shoulders: '肩',
+  arms: '腕',
+  legs: '脚',
+  abs: '腹',
+};
 
-function BodyFigure({
-  side,
-  counts,
-}: {
-  side: 'front' | 'back';
-  counts: Record<MuscleGroup, number>;
-}) {
-  const heat = (group: MuscleGroup) => ({
-    fill: '#e0442e',
-    opacity: heatOpacity(counts[group]),
-    style:
-      counts[group] > 0
-        ? { filter: 'drop-shadow(0 0 5px rgba(224, 68, 46, 0.65))' }
-        : undefined,
-  });
-  const base = {
-    fill: 'var(--surface-2)',
-    stroke: 'var(--hairline)',
-    strokeWidth: 0.8,
+/** ぴこ作の筋肉マップ v6。模型画像に部位パスを重ね、回数で赤くする */
+function MuscleMapFigure({ counts }: { counts: Record<MuscleGroup, number> }) {
+  const fillFor = (group: string) => {
+    const g = REGION_GROUP[group];
+    const count = g ? counts[g] : 0;
+    if (count >= 3) return { fill: 'url(#pf-hot)', opacity: 0.82 };
+    if (count === 2) return { fill: 'url(#pf-warm)', opacity: 0.72 };
+    if (count === 1) return { fill: 'url(#pf-medium)', opacity: 0.62 };
+    return { fill: 'transparent', opacity: 0 };
   };
-  const skin = {
-    fill: 'var(--ink-muted)',
-    opacity: 0.5,
-    stroke: 'var(--hairline)',
-    strokeWidth: 0.8,
-  };
-  // 脚は前面・背面共通（太もも＋ふくらはぎ）
-  const legs = (
-    <>
-      <path d="M72 150 Q84 144 96 150 L94 216 Q84 224 75 216 Z" {...base} />
-      <path d="M104 150 Q116 144 128 150 L125 216 Q116 224 106 216 Z" {...base} />
-      <path d="M72 150 Q84 144 96 150 L94 216 Q84 224 75 216 Z" {...heat('脚')} />
-      <path d="M104 150 Q116 144 128 150 L125 216 Q116 224 106 216 Z" {...heat('脚')} />
-      <path d="M76 220 Q85 214 93 220 L91 272 Q84 278 78 272 Z" {...base} />
-      <path d="M107 220 Q115 214 124 220 L122 272 Q116 278 109 272 Z" {...base} />
-      <path d="M76 220 Q85 214 93 220 L91 272 Q84 278 78 272 Z" {...heat('脚')} />
-      <path d="M107 220 Q115 214 124 220 L122 272 Q116 278 109 272 Z" {...heat('脚')} />
-    </>
-  );
   return (
-    <figure className="body-figure">
-      <svg
-        viewBox="0 0 200 300"
-        role="img"
-        aria-label={side === 'front' ? '前面の部位ヒートマップ' : '背面の部位ヒートマップ'}
-      >
-        {/* 頭・首 */}
-        <ellipse cx="100" cy="28" rx="16" ry="19" {...skin} />
-        <path d="M92 44 h16 l3 14 h-22 Z" {...skin} />
-        {/* 腕（上腕＋前腕、体側に沿わせる） */}
-        <path d="M64 58 Q48 62 44 84 L40 128 Q46 136 54 132 L62 96 Z" {...base} />
-        <path d="M136 58 Q152 62 156 84 L160 128 Q154 136 146 132 L138 96 Z" {...base} />
-        <path d="M64 58 Q48 62 44 84 L40 128 Q46 136 54 132 L62 96 Z" {...heat('腕')} />
-        <path d="M136 58 Q152 62 156 84 L160 128 Q154 136 146 132 L138 96 Z" {...heat('腕')} />
-        <path d="M41 130 Q48 126 54 132 L52 176 Q46 182 41 176 Z" {...base} />
-        <path d="M159 130 Q152 126 146 132 L148 176 Q154 182 159 176 Z" {...base} />
-        {/* 胴体（肩幅→くびれ→骨盤） */}
-        <path
-          d="M66 56 Q100 46 134 56 Q130 96 124 122 Q122 142 128 154 Q100 164 72 154 Q78 142 76 122 Q70 96 66 56 Z"
-          {...base}
-        />
-        {/* 肩（三角筋） */}
-        <path d="M66 54 Q50 56 46 74 Q56 84 68 78 Q72 64 66 54 Z" {...base} />
-        <path d="M134 54 Q150 56 154 74 Q144 84 132 78 Q128 64 134 54 Z" {...base} />
-        <path d="M66 54 Q50 56 46 74 Q56 84 68 78 Q72 64 66 54 Z" {...heat('肩')} />
-        <path d="M134 54 Q150 56 154 74 Q144 84 132 78 Q128 64 134 54 Z" {...heat('肩')} />
-        {side === 'front' ? (
-          <>
-            {/* 胸（大胸筋） */}
-            <path d="M98 66 Q82 60 72 72 Q74 90 88 94 Q97 92 98 84 Z" {...heat('胸')} />
-            <path d="M102 66 Q118 60 128 72 Q126 90 112 94 Q103 92 102 84 Z" {...heat('胸')} />
-            {/* 腹（腹直筋） */}
-            <path d="M88 100 Q100 96 112 100 L110 142 Q100 147 90 142 Z" {...heat('腹')} />
-            {legs}
-          </>
-        ) : (
-          <>
-            {/* 背中（僧帽筋＋広背筋） */}
-            <path d="M100 54 L126 66 Q122 104 112 130 Q100 138 88 130 Q78 104 74 66 Z" {...heat('背中')} />
-            {/* 臀部 */}
-            <path d="M74 140 Q86 132 98 140 L96 158 Q84 163 76 156 Z" {...base} />
-            <path d="M126 140 Q114 132 102 140 L104 158 Q116 163 124 156 Z" {...base} />
-            <path d="M74 140 Q86 132 98 140 L96 158 Q84 163 76 156 Z" {...heat('脚')} />
-            <path d="M126 140 Q114 132 102 140 L104 158 Q116 163 124 156 Z" {...heat('脚')} />
-            {legs}
-          </>
-        )}
-      </svg>
-      <figcaption>{side === 'front' ? '前面' : '背面'}</figcaption>
-    </figure>
+    <svg
+      className="muscle-map"
+      viewBox="110 0 1034 1254"
+      role="img"
+      aria-label="前面・背面の部位ヒートマップ"
+    >
+      <defs>
+        <linearGradient id="pf-medium" x1=".1" y1="0" x2=".9" y2=".86">
+          <stop stopColor="#f2c19c" />
+          <stop offset=".53" stopColor="#d88d62" />
+          <stop offset="1" stopColor="#9c6046" />
+        </linearGradient>
+        <linearGradient id="pf-warm" x1=".1" y1="0" x2=".9" y2=".86">
+          <stop offset="0" stopColor="#ffb981" />
+          <stop offset=".48" stopColor="#e97a4a" />
+          <stop offset="1" stopColor="#ae4435" />
+        </linearGradient>
+        <linearGradient id="pf-hot" x1=".1" y1="0" x2=".9" y2=".86">
+          <stop offset="0" stopColor="#ff997b" />
+          <stop offset=".5" stopColor="#fb604b" />
+          <stop offset="1" stopColor="#b6343c" />
+        </linearGradient>
+      </defs>
+      <image href={MUSCLE_MAP_BASE} width="1254" height="1254" />
+      {MUSCLE_REGIONS.map((region) => {
+        const style = fillFor(region.group);
+        if (style.opacity === 0) return null;
+        return (
+          <path
+            key={region.id}
+            d={region.d}
+            transform={region.transform}
+            fill={style.fill}
+            opacity={style.opacity}
+            style={{ mixBlendMode: 'overlay' }}
+          />
+        );
+      })}
+    </svg>
   );
 }
 
@@ -340,8 +304,7 @@ function MuscleHeatmap({ sessions }: { sessions: Session[] }) {
       </p>
       <div className="heatmap-row">
         <div className="body-map">
-          <BodyFigure side="front" counts={muscle.counts} />
-          <BodyFigure side="back" counts={muscle.counts} />
+          <MuscleMapFigure counts={muscle.counts} />
         </div>
         <ul className="muscle-counts">
           {MUSCLE_GROUPS.map((group) => (
