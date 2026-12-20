@@ -1126,7 +1126,7 @@ body {
 
 .body-form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
   margin-top: 12px;
 }
@@ -1141,6 +1141,7 @@ body {
 }
 
 .body-form-grid input {
+  box-sizing: border-box;
   min-height: 48px;
   min-width: 0;
   width: 100%;
@@ -1249,7 +1250,7 @@ body {
 
 .body-more-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
   margin-top: 12px;
 }
