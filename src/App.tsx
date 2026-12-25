@@ -45,7 +45,6 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from '@astryxdesign/core/SegmentedControl';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { progressFitAstryxTheme } from './astryxTheme';
 
 type Tab = 'home' | 'journal' | 'body';
@@ -2545,21 +2544,14 @@ function Record({
         )}
 
         <div className="stepper-grid">
-          <SetNumberField
+          <Stepper
             label="重量（kg）"
             value={weight}
             step={2.5}
             min={0}
             onChange={setWeight}
           />
-          <SetNumberField
-            label="回数"
-            value={reps}
-            step={1}
-            min={1}
-            integer
-            onChange={setReps}
-          />
+          <Stepper label="回数" value={reps} step={1} min={1} integer onChange={setReps} />
         </div>
 
         <div className="chip-row" role="group" aria-label="条件">
@@ -2697,13 +2689,7 @@ function Record({
   );
 }
 
-/**
- * Astryx 試し実装: 自前 Stepper の置き換え。
- * 既存仕様（min でクランプ、重量は小数0.1丸め、回数は整数）を onChange 側で再現する。
- * ただし Astryx NumberInput は打鍵中はドラフトとして保持し、確定（blur / Enter）時に
- * onChange を呼ぶため、現行の「打鍵のたび即時 clamp＋丸め」とは体感が異なる。
- */
-function SetNumberField({
+function Stepper({
   label,
   value,
   step,
@@ -2718,20 +2704,29 @@ function SetNumberField({
   integer?: boolean;
   onChange: (value: number) => void;
 }) {
+  const apply = (next: number) => {
+    const clamped = Math.max(min, next);
+    onChange(integer ? Math.round(clamped) : Math.round(clamped * 10) / 10);
+  };
   return (
-    <NumberInput
-      label={label}
-      value={value}
-      step={step}
-      min={min}
-      isIntegerOnly={integer}
-      hasNumberSteppers
-      size="lg"
-      width="100%"
-      onChange={(next) =>
-        onChange(integer ? Math.round(next) : Math.round(next * 10) / 10)
-      }
-    />
+    <div className="stepper">
+      <span className="stepper-label">{label}</span>
+      <div className="stepper-controls">
+        <button type="button" aria-label={`${label}を減らす`} onClick={() => apply(value - step)}>
+          −
+        </button>
+        <input
+          type="number"
+          inputMode="decimal"
+          value={value}
+          aria-label={label}
+          onChange={(e) => apply(Number(e.target.value))}
+        />
+        <button type="button" aria-label={`${label}を増やす`} onClick={() => apply(value + step)}>
+          ＋
+        </button>
+      </div>
+    </div>
   );
 }
 

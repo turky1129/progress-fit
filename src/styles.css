@@ -744,7 +744,7 @@ input:focus-visible {
   bottom: calc(76px + env(safe-area-inset-bottom));
   z-index: 5;
   margin-top: 16px;
-  padding: 12px;
+  padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: 16px;
   background: color-mix(in srgb, var(--surface-1) 92%, var(--accent));
@@ -789,9 +789,9 @@ input:focus-visible {
 }
 
 .rest-timer-time {
-  min-width: 76px;
+  min-width: 70px;
   color: var(--ink);
-  font-size: 34px;
+  font-size: 30px;
   line-height: 1;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -803,14 +803,14 @@ input:focus-visible {
 
 .rest-timer-main-actions {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 6px;
 }
 
 .rest-timer-main-actions button {
-  min-width: 76px;
+  min-width: 62px;
   min-height: 44px;
-  padding: 7px 10px;
+  padding: 7px 9px;
   border: 1px solid var(--hairline);
   border-radius: 10px;
   background: var(--surface-2);
@@ -832,8 +832,8 @@ input:focus-visible {
 }
 
 .rest-timer-progress {
-  height: 5px;
-  margin-top: 10px;
+  height: 4px;
+  margin-top: 8px;
   overflow: hidden;
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink-muted) 24%, transparent);
@@ -853,22 +853,29 @@ input:focus-visible {
 
 .rest-timer-controls {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
+  flex-wrap: nowrap;
+  gap: 5px;
+  margin-top: 8px;
 }
 
 .timer-chip {
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 44px;
-  padding: 7px 11px;
+  padding: 5px 4px;
   border: 1px solid var(--hairline);
   border-radius: 999px;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
+}
+
+.rest-timer-controls .timer-chip:last-child {
+  flex-grow: 1.9;
 }
 
 .timer-chip-active {
@@ -883,12 +890,13 @@ input:focus-visible {
   }
 
   .rest-timer-time {
-    min-width: 68px;
-    font-size: 30px;
+    min-width: 62px;
+    font-size: 27px;
   }
 
   .rest-timer-main-actions button {
-    min-width: 68px;
+    min-width: 56px;
+    padding: 7px 7px;
   }
 }
 
